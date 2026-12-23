@@ -1,0 +1,4 @@
+﻿*.txt
+*.epub
+output/
+__pycache__/
