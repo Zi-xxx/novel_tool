@@ -54,6 +54,16 @@ class BuildScriptTests(unittest.TestCase):
         ):
             self.assertIn(expected, readme)
 
+    def test_gitattributes_pins_line_endings(self) -> None:
+        path = ROOT / ".gitattributes"
+        self.assertTrue(path.is_file())
+        lines = path.read_text(encoding="utf-8").splitlines()
+
+        # 源码/配置统一 LF，批处理 CRLF，回归样例逐字节保真
+        self.assertIn("* text=auto eol=lf", lines)
+        self.assertIn("*.bat text eol=crlf", lines)
+        self.assertIn("test_samples/** -text -eol", lines)
+
 
 if __name__ == "__main__":
     unittest.main()
