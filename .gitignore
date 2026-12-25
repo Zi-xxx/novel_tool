@@ -1,4 +1,12 @@
-﻿*.txt
+# 默认忽略文本素材，避免误提交小说原文
+*.txt
 *.epub
+!requirements.txt
+!requirements-dev.txt
+!config/wordlists/*.txt
+!test_samples/*.txt
 output/
+build/
+dist/
 __pycache__/
+.workbuddy/

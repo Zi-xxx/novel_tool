@@ -1,0 +1,330 @@
+"""Yovoice 可解析格式输出规则（放在规则链最后一条）。"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from typing import Any
+
+from core.rule_base import Context, Rule
+
+_TOKEN_RE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+_ALLOWED_TOKENS = frozenset({"content", "speaker"})
+
+
+def _speaker_tag(speaker: str) -> str:
+    """把说话人渲染为 ``[名称]``；已带方括号的占位值（如 ``[未知]``）原样保留。
+
+    代词/称谓词保留实际词形，例如 ``我`` → ``[我]``、``爸爸`` → ``[爸爸]``。
+    """
+    text = speaker.strip()
+    if not text:
+        return "[未知]"
+    if text.startswith("[") and text.endswith("]") and len(text) >= 2:
+        return text
+    return f"[{text}]"
+
+
+def _render_template(template: str, content: str, speaker: str | None) -> str:
+    def replace(match: re.Match[str]) -> str:
+        token = match.group(1)
+        if token == "content":
+            return content
+        if token == "speaker":
+            return speaker if speaker is not None else ""
+        return match.group(0)
+
+    return _TOKEN_RE.sub(replace, template)
+
+
+def _single_line(content: str) -> str:
+    """引号内容若跨行，压成一行，保证每个引号段只输出一行。"""
+    if "\n" not in content and "\r" not in content:
+        return content
+    return " ".join(part.strip() for part in content.splitlines() if part.strip())
+
+
+def _append_narration(
+    lines: list[str],
+    chunk: str,
+    prefix: str,
+    *,
+    has_following: bool,
+) -> None:
+    """把叙述块按源文本换行拆成 ``[旁白] 行``，并保留段落间的空行。"""
+    if not chunk:
+        return
+    normalized = chunk.replace("\r\n", "\n").replace("\r", "\n")
+    raw_lines = normalized.split("\n")
+    while raw_lines and not raw_lines[0].strip():
+        raw_lines.pop(0)
+    while raw_lines and not raw_lines[-1].strip():
+        raw_lines.pop()
+
+    if not raw_lines:
+        # 两个引号段之间只有空行（至少两个换行）：保留一个空行作为段落分隔。
+        if has_following and normalized.count("\n") >= 2 and lines and lines[-1] != "":
+            lines.append("")
+        return
+
+    pending_blank = False
+    for raw in raw_lines:
+        line = raw.strip()
+        if not line:
+            pending_blank = True
+            continue
+        if pending_blank and lines and lines[-1] != "":
+            lines.append("")
+        pending_blank = False
+        lines.append(prefix + line)
+
+
+class YovoiceFormatterRule(Rule):
+    """只消费 ``ctx.classifications``（及 ``ctx.speakers``），输出 yovoice 格式文本。
+
+    不重新扫描引号：按每条 classification 的 ``start``/``end`` 把当前全文切成
+    “叙述段 + 引号段”交替，每段输出一行：
+
+    - 叙述段 → ``narration_prefix + 该行文本``（默认 ``[旁白] ``）；
+    - 引号段 → 若 ``label`` 在 ``inline_map`` 中，则**不切断旁白**，直接把
+      ``inline_map[label]`` 渲染结果就地嵌入当前旁白行（例如 ``special``
+      渲染为 ``【蒸汽姬】``，整句仍是一行旁白）；
+    - 否则按 ``label_map[label]`` 模板渲染为独立一行，支持 ``{content}`` 与
+      ``{speaker}``；``dialogue`` 的 ``{speaker}`` 从 ``ctx.speakers`` 按
+      ``(start, end)`` 对应取值，找不到时用 ``unknown_speaker``（默认
+      ``[未知]``），并渲染为 ``[名称]`` 标签；
+    - 两处都未配置的 label 归入旁白并写入报告警告。
+
+    配置（``config.yovoice_formatter``）：
+      label_map: label -> 行级模板字符串（必填，映射表全部由 YAML 提供）。
+      inline_map: label -> 旁白内联模板字符串（可选）；label 不能与
+                  ``label_map`` 重复，重复会报错。
+      narration_prefix: 旁白行前缀，默认 ``"[旁白] "``。
+      unknown_speaker: 未归属对话的说话人占位，默认 ``"[未知]"``。
+      line_ending: ``lf``（默认）或 ``crlf``。
+      trailing_newline: 非空输出结尾是否补一个换行，默认 ``true``。
+
+    报告写入 ``ctx.report["yovoice_formatter"]``：``total``、
+    ``rendered_by_label``（各 label 渲染条数）、``inlined_by_label``（内联
+    嵌入旁白的条数）、``unmapped_total`` / ``unmapped_by_label``（未映射
+    label 条数）、``dialogue_without_speaker``、``lines``、``warnings``。
+    """
+
+    name = "yovoice_formatter"
+    title = "Yovoice 格式输出"
+
+    def apply(self, text: str, ctx: Context) -> str:
+        options = self.options(ctx)
+        label_map = self._template_map(options, "label_map", required=True)
+        inline_map = self._template_map(options, "inline_map", required=False)
+        overlap = sorted(set(label_map) & set(inline_map))
+        if overlap:
+            raise ValueError(
+                "config.yovoice_formatter 中以下 label 同时出现在 "
+                f"label_map 与 inline_map: {overlap}；每个 label 只能选一种渲染方式"
+            )
+        narration_prefix = self._string_option(
+            options, "narration_prefix", "[旁白] "
+        )
+        unknown_speaker = self._string_option(
+            options, "unknown_speaker", "[未知]"
+        )
+        if not unknown_speaker.strip():
+            raise ValueError(
+                "config.yovoice_formatter.unknown_speaker 不能为空字符串"
+            )
+        trailing_newline = options.get("trailing_newline", True)
+        if not isinstance(trailing_newline, bool):
+            raise ValueError(
+                "config.yovoice_formatter.trailing_newline 必须是布尔值"
+            )
+        newline = self._newline(options)
+
+        records = self._ordered_records(ctx, text)
+        speaker_by_span: dict[tuple[int, int], str] = {}
+        for item in ctx.speakers:
+            start = item.get("start")
+            end = item.get("end")
+            speaker = item.get("speaker")
+            if (
+                isinstance(start, int)
+                and not isinstance(start, bool)
+                and isinstance(end, int)
+                and not isinstance(end, bool)
+                and isinstance(speaker, str)
+                and speaker
+            ):
+                speaker_by_span[(start, end)] = speaker
+
+        lines: list[str] = []
+        rendered_by_label: dict[str, int] = {}
+        inlined_by_label: dict[str, int] = {}
+        unmapped_by_label: dict[str, int] = {}
+        dialogue_without_speaker = 0
+        cursor = 0
+        narration_parts: list[str] = []
+
+        def flush_narration(has_following: bool) -> None:
+            if not narration_parts:
+                return
+            _append_narration(
+                lines,
+                "".join(narration_parts),
+                narration_prefix,
+                has_following=has_following,
+            )
+            narration_parts.clear()
+
+        for record in records:
+            start = record["start"]
+            end = record["end"]
+            label = str(record.get("label", ""))
+            content = _single_line(str(record.get("content", "")))
+
+            speaker_tag: str | None = None
+            if label == "dialogue":
+                raw_speaker = speaker_by_span.get((start, end))
+                if not raw_speaker:
+                    raw_speaker = unknown_speaker
+                if raw_speaker in (unknown_speaker, "[未知]"):
+                    dialogue_without_speaker += 1
+                speaker_tag = _speaker_tag(raw_speaker)
+
+            inline_template = inline_map.get(label)
+            if inline_template is not None:
+                # 内联标签：把替换后的文本直接拼回旁白，不拆行、不单独成行。
+                if start > cursor:
+                    narration_parts.append(text[cursor:start])
+                narration_parts.append(
+                    _render_template(inline_template, content, speaker_tag)
+                )
+                cursor = end
+                rendered_by_label[label] = rendered_by_label.get(label, 0) + 1
+                inlined_by_label[label] = inlined_by_label.get(label, 0) + 1
+                continue
+
+            if start > cursor:
+                narration_parts.append(text[cursor:start])
+            flush_narration(has_following=True)
+
+            template = label_map.get(label)
+            if template is None:
+                unmapped_by_label[label] = unmapped_by_label.get(label, 0) + 1
+                rendered = narration_prefix + content
+            else:
+                rendered = _render_template(template, content, speaker_tag)
+
+            rendered_by_label[label] = rendered_by_label.get(label, 0) + 1
+            lines.append(rendered)
+            cursor = end
+
+        if cursor < len(text):
+            narration_parts.append(text[cursor:])
+        flush_narration(has_following=False)
+
+        warnings = [
+            f"label {label!r} 未在 config.yovoice_formatter.label_map / inline_map "
+            f"中配置，共 {count} 条，已按旁白处理"
+            for label, count in unmapped_by_label.items()
+        ]
+        ctx.report[self.name] = {
+            "total": len(records),
+            "rendered_by_label": rendered_by_label,
+            "inlined_by_label": inlined_by_label,
+            "unmapped_total": sum(unmapped_by_label.values()),
+            "unmapped_by_label": unmapped_by_label,
+            "dialogue_without_speaker": dialogue_without_speaker,
+            "lines": len(lines),
+            "warnings": warnings,
+        }
+
+        output = newline.join(lines)
+        if trailing_newline and output:
+            output += newline
+        return output
+
+    @staticmethod
+    def _ordered_records(ctx: Context, text: str) -> list[dict[str, Any]]:
+        """校验并排序 classifications 的偏移；不重新扫描文本。"""
+        ordered = sorted(
+            ctx.classifications,
+            key=lambda record: (
+                record.get("start", 0),
+                record.get("end", 0),
+            ),
+        )
+        previous_end = 0
+        for record in ordered:
+            start = record.get("start")
+            end = record.get("end")
+            if (
+                isinstance(start, bool)
+                or isinstance(end, bool)
+                or not isinstance(start, int)
+                or not isinstance(end, int)
+                or not (0 <= start < end <= len(text))
+                or start < previous_end
+            ):
+                raise ValueError(
+                    "ctx.classifications 的 start/end 与当前文本不一致或互相重叠；"
+                    "YovoiceFormatter 必须位于 quote_classify 之后，且两者之间不能有"
+                    f"改变文本长度的规则（问题条目: {record!r}，文本长度 {len(text)}）"
+                )
+            previous_end = end
+        return ordered
+
+    @staticmethod
+    def _template_map(
+        options: Mapping[str, Any], key: str, *, required: bool
+    ) -> dict[str, str]:
+        raw = options.get(key)
+        if raw is None and not required:
+            return {}
+        if not isinstance(raw, Mapping):
+            raise ValueError(
+                f"config.yovoice_formatter.{key} 必须配置为 label -> 模板字符串映射"
+            )
+        result: dict[str, str] = {}
+        for label, template in raw.items():
+            if not isinstance(label, str) or not label:
+                raise ValueError(
+                    f"config.yovoice_formatter.{key} 的 label 必须是非空字符串，"
+                    f"实际为 {label!r}"
+                )
+            if not isinstance(template, str):
+                raise ValueError(
+                    f"config.yovoice_formatter.{key}.{label} 必须是字符串模板，"
+                    f"实际为 {template!r}"
+                )
+            unknown = set(_TOKEN_RE.findall(template)) - _ALLOWED_TOKENS
+            if unknown:
+                allowed = "、".join("{" + token + "}" for token in sorted(_ALLOWED_TOKENS))
+                raise ValueError(
+                    f"config.yovoice_formatter.{key}.{label} 含未知占位符 "
+                    f"{sorted(unknown)}；仅支持 {allowed}"
+                )
+            result[label] = template
+        return result
+
+    @staticmethod
+    def _string_option(
+        options: Mapping[str, Any], key: str, default: str
+    ) -> str:
+        value = options.get(key, default)
+        if not isinstance(value, str):
+            raise ValueError(
+                f"config.yovoice_formatter.{key} 必须是字符串，实际为 {value!r}"
+            )
+        return value
+
+    @staticmethod
+    def _newline(options: Mapping[str, Any]) -> str:
+        line_ending = options.get("line_ending", "lf")
+        if line_ending == "lf":
+            return "\n"
+        if line_ending == "crlf":
+            return "\r\n"
+        raise ValueError(
+            "config.yovoice_formatter.line_ending 必须是 lf 或 crlf，"
+            f"实际为 {line_ending!r}"
+        )

@@ -1,0 +1,159 @@
+# novel_tool
+
+规则插件化、配置驱动的小说文本处理工具。按 `config/rules.yaml` 中 `pipeline` 的顺序处理文本：统一引号与省略号、分类引号（对话 / 特殊含义 / 未知）、归属说话人，并输出 Yovoice 可解析的 `[旁白]` / `[角色]` 分段文本。项目同时提供命令行、Tkinter 桌面界面和 PyInstaller 单文件打包脚本。
+
+## 主要特性
+
+- **规则链完全由配置驱动**：新增规则只需在 `rules/` 写一个 `Rule` 子类，并在 `config/rules.yaml` 的 `pipeline` 中登记 `模块路径:类名`，不需要改框架代码。
+- **外置词表**：言语动词、误判排除、非对话触发词、后置触发词、非对话引号词表、人物名表、代词与称谓词表都放在 `config/wordlists/*.txt`，可直接用文本编辑器或 GUI 的「词表编辑」页修改。
+- **可观测报告**：每条规则把统计写入 `ctx.report`；GUI「运行与报告」展示引号分类计数、命中明细（言语动词 / 误判排除 / 触发词 / 结构模板）、未分类示例、说话人归属分布与 Yovoice 渲染统计；运行完成后可点击「保存输出…」按配置的输出编码把最终结果另存为文件。
+- **规则开关与说明**：GUI「规则开关」可勾选启用、上移/下移调整顺序（禁用规则以 `# [disabled] - ...` 注释保留，块内注释行和行尾注释不丢失）；每条规则的「查看说明」可查看规则 docstring、`config.<规则名>` 原始配置段、引用词表以及源码位置。
+- **编码与原子写**：输入自动识别 UTF-8 / UTF-8 BOM / GB18030 / UTF-16 / UTF-32；输出不做换行转换，并通过临时文件 + `os.replace` 原子写出。
+
+## 环境与安装
+
+- Python 3.10+（开发和打包使用 Python 3.14，GUI 需要标准库 `tkinter`）
+- 运行时依赖只有 PyYAML：
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+开发与打包（含 PyInstaller、测试）：
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+## 使用方式
+
+### 命令行
+
+```bash
+python main.py input.txt output.txt
+python main.py input.txt output.txt -c config/rules.yaml
+```
+
+输出编码由 YAML 顶层 `output_encoding` 指定（默认 `utf-8`）；输入文件编码自动检测，换行符不做转换。
+
+### 桌面界面
+
+```bash
+python ui/app.py
+```
+
+包含六个页签，任一页签选择小说后全页共享当前文件路径：
+
+| 页签 | 作用 |
+| --- | --- |
+| 词表编辑 | 按 `config/editors.yaml` 声明编辑词表文件（一行一词 / key-value / 整段 YAML） |
+| 人名候选 | 扫描小说中的可能人名，预览例句后勾选加入人物名表 |
+| 引号候选 | 扫描小说中所有引号片段，预览位置与上下文后勾选加入非对话引号词表 |
+| 说话人归并 | 预览说话人出现位置与上下文，把多个说话人归为一人并自定义输出名；支持配置导入/导出 |
+| 规则开关 | 启用/禁用、调整规则执行顺序；「查看说明」弹窗可看规则注释、配置内容、规则源码 |
+| 运行与报告 | 选择输入 txt，运行当前规则链并查看引号分类、说话人归属与 Yovoice 统计报告；运行完成后可另存输出文本 |
+
+打包后可直接运行 `dist/novel_tool.exe`。
+
+## 目录结构
+
+```text
+config/
+  rules.yaml            规则链、各规则参数、词表引用
+  editors.yaml          词表编辑页声明
+  wordlists/            词表文本文件
+core/
+  rule_base.py          Rule 基类与 Context
+  pipeline.py           YAML 配置加载与规则调度
+  io.py                 编码检测、词表加载、原子写
+  paths.py              开发/打包环境的路径解析
+rules/                  具体规则实现（每条规则一个模块）
+ui/
+  app.py                Tkinter 主窗口入口
+  pages/                页面与规则详情弹窗
+  services/             配置读写、运行报告、规则说明等无界面逻辑
+tests/                  unittest 单测
+test_samples/           回归样例（真实章节，用于核对报告计数）
+main.py                 命令行入口
+build.bat               PyInstaller 打包脚本
+```
+
+## 规则链与配置
+
+`config/rules.yaml` 主要字段：
+
+- `output_encoding`：输出编码，默认 `utf-8`。
+- `config.<规则名>`：该规则的参数，规则通过 `self.options(ctx)` 读取。
+- `wordlists`：词表名到相对路径（相对 `config/` 目录）或内联字符串列表的映射；在 `Pipeline.from_config()` 时一次性加载。
+- `pipeline`：有序的 `模块路径:类名` 列表。禁用的规则写成注释行 `# [disabled] - 模块:类名`，YAML 解析时自动忽略。
+
+默认启用顺序与作用：
+
+| 规则 | 内部名 | 作用 |
+| --- | --- | --- |
+| 引号标准化 | `quote_normalize` | 把成对引号变体（含英文引号等）转换为统一风格 |
+| 省略号标准化 | `ellipsis_normalize` | 把连续句点和省略号统一为指定形式 |
+| 软换行合并 | `soft_wrap_join` | 自动识别固定行宽排版的软换行，把每个段落合并成一行并保留段落间空行；逐行排版的小说原样不动 |
+| 引号分类 | `quote_classify` | 定位引号片段并按上下文分类到 `ctx.classifications`（`dialogue` / `special` / `unknown`） |
+| 说话人归属 | `speaker_attribution` | 为每条 `dialogue` 归属说话人到 `ctx.speakers`（优先级：言语动词 → 冒号引导句主语 → 冒号引导句听者线索回填 → 逗号尾置台词的前分句主语 → 引号后叙述 → 前一句叙述主语 → `[未知]`）；代词/称谓词保留实际词形，如 `我` → `[我]`、`爸爸` → `[爸爸]`、`老师` → `[老师]` |
+| 说话人归并 | `speaker_alias` | 按 `config/speaker_aliases.yaml` 把用户认定的多个说话人标签统一成自定义输出名（`[未知]` 禁止参与） |
+| Yovoice 格式输出 | `yovoice_formatter` | 只消费分类与归属结果，输出 `[旁白]` / `[角色]` 分段；`inline_map` 可把 `special` 引号替换成 `【…】` 等符号内联回旁白 |
+
+> 会改变文本长度的规则（前面三条）必须排在 `quote_classify` 之前；每次 `Pipeline.run()` 都会清空 `report` / `classifications` / `speakers`，同一 `Pipeline` 实例可重复使用（`config` 与 `wordlists` 保留）。
+>
+> `speaker_attribution` 的 `colon_implied_attribution`（默认 `true`）控制一条保守启发式：当冒号引导句句首没有主语、但句中出现“对/向/瞪着 + 已知人名”的听者线索时，才从同句分句主语或同段上一完整叙述句回填说话人（候选不能是听者本人）；设为 `false` 可完全关闭。
+>
+> `speaker_attribution` 默认只读叙述文本，避免错误归属（`config/rules.yaml`，两个开关默认均为 `true`，单独设为 `false` 即恢复旧行为）：
+> - `paragraph_boundary_clipping`：归属上下文（开引号前言语动词窗口、上一句叙述主语、闭引号后紧邻叙述）遇**空行段落边界**即截断，不从上一段借言语动词/叙述主语，也不跨段抓下一段听者反应；单换行不视为段落边界（可能是硬折行）。`comma_subject` 另有自带的同一空行守卫，不受此开关影响。
+> - `mask_quote_interiors`：归属前把所有引号片段内部替换为空格（保留定界符与偏移），不从任何引号内部取人名、代词或言语动词——他人对白里的“你/我”以及 `special`/`unknown` 引号里的“X 说……”都不会再泄漏成说话人线索。
+> 报告键相应增加 `paragraph_boundary_clipping`、`mask_quote_interiors`。
+>
+> `speaker_attribution` 的 `pronouns` 指向 `wordlists/pronouns.txt`（代词与称谓词表，覆盖人称代词、亲属称谓、职业/身份称谓、泛指人物，共 344 条），识别到哪个词就把该词原样写入 `speaker`，Yovoice 输出为 `[我]`、`[爸爸]`、`[老师]` 等；不配置时退回内置基础表，配置为空词表则关闭代词归属。调整词表无需改代码。
+>
+> `quote_classify` 有两个归属类开关（`config/rules.yaml`，默认均为 `true`，单独设为 `false` 即恢复旧行为）：
+> - `post_speech_verb`：识别闭引号后同一分句的标签动词（如 `「你什么时候来的？」许嘉怡问。`、`「……」她说，然后走开。`，右侧可带一个前导逗号），仅排在结构模板/触发词之后，用于接住原本会落 `short_quote`/`unknown` 的尾置标签，命中记 `post_speech_verb:<动词>`；
+> - `comma_trailing_dialogue`：识别“逗号 + 台词”的尾置/行内台词（如 `递过去，「拿着，手都冻红了。」`，闭引号后同一行还有叙述也算，不再要求到行尾只剩空白），只改写原本 `unknown` 的片段，并排除 `写着/分别是/冒号/数量+字词` 等指称框架前分句、闭引号后紧跟 `以及/还有/和/与/及/或/、/；/;/等` 的列举接续（原因记 `list_after`）以及过短/纯符号内容，命中记 `comma_trailing`。
+> 报告相应增加 `post_speech_verb_hits`、`post_speech_verb_rejected`、`comma_trailing_hits`、`comma_trailing_rejected` 四个键，便于观察命中和被排除词/框架/列举接续挡掉的情况。
+>
+> `speaker_attribution` 的 `comma_subject` 分支只作用于 `matched_rule == "comma_trailing"` 的片段：取逗号前同一句内离逗号最近的分句主语（允许跨单个硬换行，不跨句末标点/引号/冒号/空行）；命中的是人物名记 `comma_subject`，是代词/称谓词记 `pronoun`（保留原词形）。该分支不借用上下文链：分句主语解析不到时直接 `[未知]` / `fallback`，避免把上一句的说话人或引号后的听者反应错安到当前台词上。
+>
+> `speaker_attribution` 对所有直接取人名/代词的路径统一做“定语守卫”：`X的老师`、`她的老师` 这类结构不把 X 当说话人——`的` 后中心语是词表称谓且后面没有紧跟另一已知人名时，取中心语（记 `pronoun`，如 `许嘉怡的老师推门进来：…` → `[老师]`）；中心语不是称谓（`许嘉怡的声音`）或后接同位人名（`许嘉怡的同学唐妩`）则放弃并回退 `[未知]`。`许嘉怡的确说…` 中的 `的确` 不视为定语。
+>
+> `quote_classify` 另有相邻引号继承开关（`config/rules.yaml`，默认 `true`）：
+> - `adjacent_dialogue`：当前引号紧贴（零间隙）在前一个已判 `dialogue` 的片段之后、且内容至少含一个文字或数字字符时，判 `dialogue` 并记 `adjacent_dialogue:<前段规则类别>`（如 `「真的？」「真的。」` 的第二段）。排在 `short_quote` 之后、`comma_trailing` 之前：一字短回应仍走 `short_quote`，纯标点引号（`「！」「——」`）不继承，前段是 `special`/`unknown` 也不继承；报告键 `adjacent_dialogue_hits`、`adjacent_dialogue_rejected`（`pure_punctuation` / `prev_unknown` / `prev_special`）。
+>
+> 引号配由 `rules/quote_fragments.py` 负责：中文弯引号与直角引号走 LIFO 栈配对，闭引号只配最近的同族未闭合开引号，被外层包住的嵌套仍只算外层一个片段，跨行的合法台词（如硬折行折断的一对引号）照常配对。未闭合的开引号不再借用后文的闭引号吞并正文，原样留在文本中、不产生分类记录；它与找不到开引号的孤儿闭引号一起只在报告里计数 `unclosed_open` / `orphan_close`。
+>
+> 误判排除词表 `speech_verb_exclusions.txt` 只列固定非言语搭配（如 `摇旗呐喊`、`喝了一口`、`知道`、`疑问`、`小说`），不要把 `呐喊` 整词排除，否则 `呐喊着「……」` 会被漏判；该词表同时作用于左侧上下文窗口与右侧标签动词，避免 `我不知道。` 的 `道`、`他有个疑问。` 的 `问` 被当成言语动词。
+>
+> `quote_classify` 的左右上下文窗口（`context_chars` 与右侧模板窗口）按逻辑字符计数：`\r\n` 记作 1 个换行并归一为 `\n`，避免 CRLF 文本中的 `\r` 白占窗口预算，同一内容在 LF 与 CRLF 下分类结果一致。
+
+## 新增一条规则
+
+1. 在 `rules/` 新建模块，继承 `Rule`，声明 `name`、`title`（中文显示名，可选）和 `apply(text, ctx)`，并写类 docstring（GUI 规则详情直接显示它）。
+2. 如需参数，在 `config/rules.yaml` 的 `config.<name>` 下增加配置；需要词表则在顶层 `wordlists` 中声明并在代码里读 `ctx.wordlists["键名"]`。
+3. 在 `pipeline` 中按顺序加入 `rules.模块:类名`；如果只希望在界面中可见但暂不启用，写成 `# [disabled] - rules.模块:类名`。
+4. 在 `tests/` 增加对应单测后运行全量测试。
+
+## 运行测试
+
+```bash
+python -m unittest discover -s tests -t .
+```
+
+说明：`test_samples/` 下的样例章节用于回归测试（报告计数与样例文本对应）。如果该样例不适合随仓库分发，请替换为自备文本，并同步调整 `tests/test_ui_services.py` 中的计数断言。
+
+## 打包为 exe
+
+```bash
+python -m pip install -r requirements-dev.txt
+build.bat
+```
+
+`build.bat` 依次尝试：
+
+1. 环境变量 `PYTHON`（`python.exe` 的完整路径）；
+2. Windows 的 `py -3` 启动器；
+3. `PATH` 中的 `python`。
+
+脚本会用 `python -m PyInstaller` 生成 `dist/novel_tool.exe`，并把可编辑的 `config/` 复制到 `dist/config/`；分发时请整体分发 `dist/` 目录。重复打包前请先关闭正在运行的 `novel_tool.exe`，否则清理旧 `dist/` 会失败。

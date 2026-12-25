@@ -1,0 +1,109 @@
+# 输出编码；输入文件编码由 core/io.py 自动检测。
+output_encoding: utf-8
+
+# 以规则名分组的参数：规则通过 Rule.options(ctx) 读取自己的一段。
+config:
+  quote_normalize:
+    target_style: corner     # corner -> 「」/『』；curly -> “”/‘’
+  ellipsis_normalize:
+    form: double             # double -> ……；single -> …
+    min_dots: 3              # 纯 ASCII 句点连续达到该数量才转换
+  soft_wrap_join:
+    min_line_length: 25      # 众数行宽下限（字符数）
+    tolerance: 2             # 行宽容差
+    min_density: 0.25        # 接近众数行宽的行占比阈值
+    min_lines: 8             # 密集行最少条数
+    join_mode: paragraph     # 整段合并为一行，保留段落间空行
+  quote_classify:
+    context_chars: 8         # 取开引号前 N 个字符作为上下文
+    speech_verbs: speech_verbs                    # 引用顶层 wordlists 的键名
+    speech_verb_exclusions: speech_verb_exclusions  # 含言语动词但非言语用法（摇旗呐喊/喝了一口…）
+    non_dialogue_triggers: non_dialogue_triggers  # 开引号前触发词：多字词窗口内匹配，单字词须紧邻
+    post_quote_triggers: post_quote_triggers      # 闭引号后紧随的后置触发词（的/一样/之类…）
+    non_dialogue_quotes: non_dialogue_quotes      # 非对话引号词表（专名/书名/引用短语，最高优先级内联为【】）
+    consistency_propagation: true                 # 相同引号内容：一处 special，其余 unknown 继承
+    post_speech_verb: true                        # 闭引号后同句“许嘉怡问。”式标签动词 → dialogue（仅接住 short_quote/unknown）
+    comma_trailing_dialogue: true                 # 逗号后的台词（行尾尾置或行内闭引号后接叙述，如 递过去，「拿着。」）→ dialogue（仅接住 unknown）
+    adjacent_dialogue: true                       # 紧贴前一 dialogue 的相邻引号（非纯标点）→ dialogue（排在 short_quote 之后）
+    unknown_report_limit: 20                      # 报告中保留多少条 unknown 左右上下文明细
+    # 上下文结构模板（可选）：before 正则匹配开引号前窗口（用 $ 锚定引号前），
+    # after 正则匹配闭引号后最多 64 字符（用 ^ 锚定引号后）；同时配置时须两者都命中。
+    # 含 after 的模板在 line_start_quote 之前判定，仅 before 的模板在其后、词表触发词之前判定。
+    non_dialogue_patterns:
+      - name: naming_frame          # “烧成「蒸汽姬」的许嘉怡”：命名/称谓 + 后接“的”
+        before: '(?:成了?|当作|当成|看作|视为|称为|称作|叫作|叫做|号称|所谓(?:的)?)\s*$'
+        after: '^\s*的'
+      - name: label_frame           # “大有一副「…」的英勇就义架势”：前置框架 + 后接架势/模样等
+        before: '(?:大有一副|摆出一副|露出一副|做出一副|一副)\s*$'
+        after: '^\s*的?[^。！？\n]{0,12}(?:架势|模样|样子|表情|神态|语气|口吻|派头|嘴脸)'
+      - name: naming_verb           # “当作「X」”“所谓「X」”等命名/归类动词
+        before: '(?:成了?|当作|当成|看作|视为|称为|称作|叫作|叫做|号称|所谓(?:的)?|美其名曰)\s*$'
+      - name: meta_reference        # “「X」这五个字 / 「X」这句话”等指称框架
+        after: '^\s*(?:这|那)(?:[一二两三四五六七八九十\d]+)?(?:个)?(?:字|词|话|句)'
+      - name: term_suffix           # “「自由世界」系列 / 「催眠色文」论坛 / 「X」一词”等作品/术语后缀
+        after: '^\s*(?:系列|论坛|一词|为主要内容|这两个字|三个字|那两篇)'
+      - name: title_frame           # “标题是「X」/ 打开「X」/ 写着「X」”等标题/场景名框架
+        before: '(?:标题(?:是|叫)|名字(?:是|叫)|写着|打开|登录|点开|进入)\s*$'
+  speaker_attribution:
+    context_chars: 30        # 取开引号前 N 个字符作为上下文（言语动词候选）
+    narration_chars: 120     # 取开引号前 N 个字符寻找“……：”叙述句的主语
+    following_chars: 80      # 闭引号后取 N 个字符寻找紧邻叙述中的主语/人名
+    speech_verbs: speech_verbs                    # 引用顶层 wordlists 的键名
+    speech_verb_exclusions: speech_verb_exclusions  # 言语动词误判排除短语表
+    character_names: characters                   # 人物名词表（可选；不配则用启发式）
+    pronouns: pronouns                            # 代词/称谓词表（输出保留实际词形，如 [我]/[爸爸]/[老师]）
+    # 冒号引导句句首无主语时的保守回填：仅当句中有“对/向/瞪着 + 已知人名”的
+    # 听者线索时，取同句分句主语或同段上一完整叙述句主语（候选不能是听者）。
+    colon_implied_attribution: true
+    # 归属上下文只读叙述：遇空行段落边界截断（单换行不截断）；
+    # 所有引号片段内部先打码，不从中取人名/代词/言语动词。
+    paragraph_boundary_clipping: true
+    mask_quote_interiors: true
+    fallback_limit: 10       # 报告中保留多少条 [未知] 示例
+  speaker_alias:
+    aliases_file: speaker_aliases.yaml   # 相对本配置文件；[未知] 禁止参与归并
+  output_text:
+    line_ending: lf          # lf 或 crlf
+    trailing_newline: true
+  yovoice_formatter:
+    narration_prefix: "[旁白] "
+    unknown_speaker: "[未知]"
+    # 引号段行级模板：{content} 为引号内文字，{speaker} 仅 dialogue 从 ctx.speakers 取值。
+    # dialogue 的 {speaker} 会渲染成 [名称]；未配置的 label 归旁白并告警。
+    label_map:
+      dialogue: "{speaker} {content}"
+      unknown: "[未知] {content}"
+    # 内联模板：命中的 label 不拆行，直接把模板结果嵌回旁白（这里把非言语引号
+    # 换成【】，如 烧成“蒸汽姬”的 → 烧成【蒸汽姬】的）。label 不能同时出现在两处。
+    inline_map:
+      special: "【{content}】"
+    line_ending: lf
+    trailing_newline: true
+
+# 按顺序执行。新增功能 = 新增 Rule 子类 + 在这里注册“模块路径:类名”。
+# 顺序约定：会改变文本长度的规则排在 quote_classify 之前，保证 classifications 的
+# start/end 对 speaker_attribution 与 yovoice_formatter 始终有效；quote_classify 之后
+# 只有只读归属规则和最终输出格式规则，不能再插入改写文本的规则。
+# 最后一项负责生成最终输出字符串：默认用 yovoice_formatter 输出 yovoice 格式；
+# 如要输出普通纯文本，请禁用 yovoice_formatter 并启用 output_text（二选一）。
+pipeline:
+  - rules.quote_normalize:QuoteNormalizeRule
+  - rules.ellipsis_normalize:EllipsisNormalizeRule
+  - rules.soft_wrap_join:SoftWrapJoinRule
+  - rules.quote_classify:QuoteClassifyRule
+  - rules.speaker_attribution:SpeakerAttributionRule
+  - rules.speaker_alias:SpeakerAliasRule
+  # [disabled] - rules.output_text:TextOutputRule
+  - rules.yovoice_formatter:YovoiceFormatterRule
+
+# 外部词表：键名即 ctx.wordlists 的键，规则直接按名称取用。
+# 路径相对本配置文件（config/rules.yaml）所在目录；也支持内联字符串列表。
+# 词表在 Pipeline.from_config() 时一次性加载，运行期间修改文件需重新构建 Pipeline。
+wordlists:
+  speech_verbs: wordlists/speech_verbs.txt
+  speech_verb_exclusions: wordlists/speech_verb_exclusions.txt
+  non_dialogue_triggers: wordlists/non_dialogue_triggers.txt
+  post_quote_triggers: wordlists/post_quote_triggers.txt
+  non_dialogue_quotes: wordlists/non_dialogue_quotes.txt
+  characters: wordlists/characters.txt
+  pronouns: wordlists/pronouns.txt

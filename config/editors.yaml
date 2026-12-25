@@ -1,0 +1,48 @@
+# 编辑器配置：词表等文本文件由本文件声明。
+# - path 相对项目根目录（D:/novel_tool）。
+# - type 支持：
+#   line_list  一行一词（如词表）
+#   kv         YAML 键值对映射（key: value）
+#   yaml_text  整段 YAML 文本
+# - 新增一张词表 = 在 editors 下追加一段，无需改 UI 代码。
+
+editors:
+  - id: speech_verbs
+    title: 言语动词（speech_verbs）
+    path: config/wordlists/speech_verbs.txt
+    type: line_list
+
+  - id: speech_verb_exclusions
+    title: 言语动词误判排除（speech_verb_exclusions）
+    path: config/wordlists/speech_verb_exclusions.txt
+    type: line_list
+
+  - id: non_dialogue_triggers
+    title: 非对话触发词（non_dialogue_triggers）
+    path: config/wordlists/non_dialogue_triggers.txt
+    type: line_list
+
+  - id: post_quote_triggers
+    title: 后置触发词（post_quote_triggers）
+    path: config/wordlists/post_quote_triggers.txt
+    type: line_list
+
+  - id: non_dialogue_quotes
+    title: 非对话引号词表（non_dialogue_quotes）
+    path: config/wordlists/non_dialogue_quotes.txt
+    type: line_list
+
+  - id: characters
+    title: 人物名表（characters）
+    path: config/wordlists/characters.txt
+    type: line_list
+
+  - id: pronouns
+    title: 代词与称谓词表（pronouns）
+    path: config/wordlists/pronouns.txt
+    type: line_list
+
+  - id: speaker_aliases
+    title: 说话人归并配置（speaker_aliases）
+    path: config/speaker_aliases.yaml
+    type: yaml_text
