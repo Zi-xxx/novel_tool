@@ -67,12 +67,18 @@ core/
   pipeline.py           YAML 配置加载与规则调度
   io.py                 编码检测、词表加载、原子写
   paths.py              开发/打包环境的路径解析
+  text/                 核心层共享文本工具（core 与 rules 共用，依赖方向只允许 rules → core）
+    quote_fragments.py  引号片段扫描（LIFO 配对）
+    speech_utils.py     言语动词形式派生、排除区间与命中定位
+    wordlist_ref.py     词表引用解析与报错文案
+    apostrophe.py       英文撇号判定
+    defaults.py         内置兜底词表（speech_verbs / pronouns 唯一副本）
 rules/                  具体规则实现（每条规则一个模块）
 ui/
   app.py                Tkinter 主窗口入口
   pages/                页面与规则详情弹窗
   services/             配置读写、运行报告、规则说明等无界面逻辑
-tests/                  unittest 单测
+tests/                  unittest 单测（golden/samples_snapshot.json 为 26 个样例的行为快照）
 test_samples/           回归样例（真实章节，用于核对报告计数）
 main.py                 命令行入口
 build.bat               PyInstaller 打包脚本
@@ -124,7 +130,7 @@ build.bat               PyInstaller 打包脚本
 > `quote_classify` 另有相邻引号继承开关（`config/rules.yaml`，默认 `true`）：
 > - `adjacent_dialogue`：当前引号紧贴（零间隙）在前一个已判 `dialogue` 的片段之后、且内容至少含一个文字或数字字符时，判 `dialogue` 并记 `adjacent_dialogue:<前段规则类别>`（如 `「真的？」「真的。」` 的第二段）。排在 `short_quote` 之后、`comma_trailing` 之前：一字短回应仍走 `short_quote`，纯标点引号（`「！」「——」`）不继承，前段是 `special`/`unknown` 也不继承；报告键 `adjacent_dialogue_hits`、`adjacent_dialogue_rejected`（`pure_punctuation` / `prev_unknown` / `prev_special`）。
 >
-> 引号配由 `rules/quote_fragments.py` 负责：中文弯引号与直角引号走 LIFO 栈配对，闭引号只配最近的同族未闭合开引号，被外层包住的嵌套仍只算外层一个片段，跨行的合法台词（如硬折行折断的一对引号）照常配对。未闭合的开引号不再借用后文的闭引号吞并正文，原样留在文本中、不产生分类记录；它与找不到开引号的孤儿闭引号一起只在报告里计数 `unclosed_open` / `orphan_close`。
+> 引号配由 `core/text/quote_fragments.py` 负责：中文弯引号与直角引号走 LIFO 栈配对，闭引号只配最近的同族未闭合开引号，被外层包住的嵌套仍只算外层一个片段，跨行的合法台词（如硬折行折断的一对引号）照常配对。未闭合的开引号不再借用后文的闭引号吞并正文，原样留在文本中、不产生分类记录；它与找不到开引号的孤儿闭引号一起只在报告里计数 `unclosed_open` / `orphan_close`。
 >
 > 误判排除词表 `speech_verb_exclusions.txt` 只列固定非言语搭配（如 `摇旗呐喊`、`喝了一口`、`知道`、`疑问`、`小说`），不要把 `呐喊` 整词排除，否则 `呐喊着「……」` 会被漏判；该词表同时作用于左侧上下文窗口与右侧标签动词，避免 `我不知道。` 的 `道`、`他有个疑问。` 的 `问` 被当成言语动词。
 >

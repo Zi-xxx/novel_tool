@@ -13,6 +13,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from core.text.apostrophe import is_word_apostrophe
+
 # 四族有方向的引号：只有同族才互相配对（「」/『』/“”/‘’）。
 _OPEN_QUOTES = {"「": "「」", "『": "『』", "“": "“”", "‘": "‘’"}
 _CLOSE_QUOTES = {"」": "「」", "』": "『』", "”": "“”", "’": "‘’"}
@@ -42,22 +44,6 @@ class QuoteScan:
     orphan_close: int = 0
 
 
-def _is_word_apostrophe(text: str, index: int) -> bool:
-    """ASCII 字母/数字之间的 ``’`` 视为撇号（Don't / John's），不当闭引号。
-
-    与 ``rules.quote_normalize._is_word_apostrophe`` 同一判定。
-    """
-    if index <= 0 or index + 1 >= len(text):
-        return False
-    prev_ch, next_ch = text[index - 1], text[index + 1]
-    return (
-        prev_ch.isascii()
-        and prev_ch.isalnum()
-        and next_ch.isascii()
-        and next_ch.isalnum()
-    )
-
-
 def scan_quotes(text: str) -> QuoteScan:
     """扫描文本，返回已闭合引号片段以及未闭合开引号 / 孤儿闭引号的计数。"""
     stack: list[tuple[str, int]] = []
@@ -72,7 +58,7 @@ def scan_quotes(text: str) -> QuoteScan:
         if family is not None:
             stack.append((family, index))
             continue
-        if ch == "’" and _is_word_apostrophe(text, index):
+        if ch == "’" and is_word_apostrophe(text, index):
             continue
         family = _CLOSE_QUOTES[ch]
         position = -1

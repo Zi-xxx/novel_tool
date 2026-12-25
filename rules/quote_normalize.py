@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from core.rule_base import Context, Rule
+from core.text.apostrophe import is_word_apostrophe
 
 
 # 目标风格 -> {引号类别: (开引号, 闭引号)}
@@ -30,21 +31,6 @@ _SOURCE: dict[str, tuple[str, str]] = {
     "'": ("single", "straight"),
     "＇": ("single", "straight"),
 }
-
-
-def _is_word_apostrophe(text: str, index: int) -> bool:
-    """ASCII 字母/数字之间的 ``'`` 或 ``’`` 视为撇号（如 Don't、John's），不当引号。"""
-    if index <= 0 or index + 1 >= len(text):
-        return False
-    if text[index] not in ("'", "’"):
-        return False
-    prev_ch, next_ch = text[index - 1], text[index + 1]
-    return (
-        prev_ch.isascii()
-        and prev_ch.isalnum()
-        and next_ch.isascii()
-        and next_ch.isalnum()
-    )
 
 
 class QuoteNormalizeRule(Rule):
@@ -75,7 +61,7 @@ class QuoteNormalizeRule(Rule):
             ch
             for index, ch in enumerate(text)
             if _SOURCE.get(ch, ("", ""))[1] == "straight"
-            and not _is_word_apostrophe(text, index)
+            and not is_word_apostrophe(text, index)
         )
         # 只有出现偶数次的同形引号才参与转换；状态记录“当前是否处于开引号内”。
         straight_open = {
@@ -85,7 +71,7 @@ class QuoteNormalizeRule(Rule):
         converted: Counter[str] = Counter()
         output: list[str] = []
         for index, ch in enumerate(text):
-            if _is_word_apostrophe(text, index):
+            if is_word_apostrophe(text, index):
                 output.append(ch)
                 continue
             kind, role = _SOURCE.get(ch, ("", ""))

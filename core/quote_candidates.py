@@ -11,7 +11,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from rules.quote_fragments import iter_quote_fragments
+from core.text.quote_fragments import iter_quote_fragments
 
 _TERMINAL_RE = re.compile(r"[。！？!?…]+$")
 _EXAMPLE_RADIUS = 18

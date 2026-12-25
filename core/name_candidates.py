@@ -10,13 +10,9 @@ import re
 from collections.abc import Iterable
 from typing import Any
 
-from rules.speech_utils import exclusion_spans, speech_forms
+from core.text.defaults import DEFAULT_SPEECH_VERBS
+from core.text.speech_utils import exclusion_spans, speech_forms
 
-# 与 config/wordlists/speech_verbs.txt 保持一致的内置兜底动词表
-_DEFAULT_SPEECH_VERBS = (
-    "说", "道", "问", "喊", "答", "叫", "骂", "吼", "喝",
-    "叹", "嘀咕", "嘟囔", "冷笑", "低声", "追问", "喃喃",
-)
 _CLAUSE_BREAKS = frozenset(
     "，。！？；：、,.!?;:\n\r「」『』“”‘’\"'＂＇（）()《》〈〉【】[]—…~～"
 )
@@ -174,7 +170,7 @@ def scan_name_candidates(
     *,
     existing_names: Iterable[str] = (),
     pronouns: Iterable[str] = (),
-    speech_verbs: Iterable[str] = _DEFAULT_SPEECH_VERBS,
+    speech_verbs: Iterable[str] = DEFAULT_SPEECH_VERBS,
     exclusions: Iterable[str] = (),
     min_count: int = 1,
     limit: int | None = None,

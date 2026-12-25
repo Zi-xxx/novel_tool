@@ -11,11 +11,13 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from core.rule_base import Context, Rule
-from rules.speech_utils import (
+from core.text.defaults import DEFAULT_PRONOUNS
+from core.text.speech_utils import (
     find_speech_hit,
     resolve_exclusions,
     speech_forms,
 )
+from core.text.wordlist_ref import resolve_wordlist
 
 UNKNOWN_SPEAKER = "[未知]"
 MATCHED_RULES = (
@@ -29,36 +31,8 @@ MATCHED_RULES = (
     "fallback",
 )
 
-# 未配置 pronouns 词表时的内置兜底表（人称代词 + 常见亲属/职业称谓/泛指人物）。
+# 未配置 pronouns 词表时的兜底表在 core/text/defaults.py（全项目唯一一份）。
 # 真实项目在 config/rules.yaml 中配置更完整的 wordlists/pronouns.txt。
-_DEFAULT_PRONOUNS = (
-    "我", "你", "您", "他", "她", "它", "我们", "你们", "他们", "她们",
-    "它们", "咱们", "咱", "俺", "自己", "自身", "本人", "大家", "大伙",
-    "各位", "人家", "别人", "旁人", "对方", "彼此", "双方", "某人", "有人",
-    "路人", "陌生人", "那人", "这人", "家伙",
-    "爸爸", "妈妈", "爸", "妈", "父亲", "母亲", "老爸", "老妈", "爷爷",
-    "奶奶", "外公", "外婆", "哥哥", "姐姐", "弟弟", "妹妹", "兄弟", "姐妹",
-    "老公", "老婆", "丈夫", "妻子", "儿子", "女儿", "孩子", "小孩", "宝贝",
-    "叔叔", "阿姨", "伯伯", "伯母", "舅舅", "舅妈", "姑姑", "姑父", "表哥",
-    "表姐", "表弟", "表妹", "堂哥", "堂姐", "堂弟", "堂妹", "嫂子", "姐夫",
-    "妹夫", "岳父", "岳母", "公公", "婆婆", "儿媳", "女婿",
-    "老师", "教师", "同学", "学生", "校长", "主任", "教授", "博士", "医生",
-    "大夫", "护士", "老板", "老板娘", "经理", "总裁", "董事长", "总监",
-    "主管", "同事", "领导", "上司", "下属", "秘书", "助理", "司机", "厨师",
-    "服务员", "店员", "店长", "房东", "邻居", "室友", "朋友", "好友",
-    "闺蜜", "男朋友", "女朋友", "男友", "女友", "对象", "恋人", "爱人",
-    "伴侣", "师傅", "师父", "徒弟", "师兄", "师姐", "师弟", "师妹", "前辈",
-    "晚辈", "大叔", "大婶", "大爷", "大妈", "老先生", "老太太", "老人家",
-    "小伙子", "小伙", "姑娘", "帅哥", "美女", "先生", "太太", "女士",
-    "小姐", "少爷", "公子", "公主", "王子", "陛下", "殿下", "大人",
-    "老爷", "夫人", "娘子", "相公", "王爷", "王妃", "太子", "皇上",
-    "皇帝", "皇后", "娘娘", "属下", "在下", "老夫", "老娘", "警察",
-    "律师", "法官", "记者", "作家", "歌手", "演员", "导演", "工程师",
-    "程序员", "快递员", "外卖员", "教练",
-    "男孩", "女孩", "男孩子", "女孩子", "男生", "女生", "少年", "少女",
-    "男子", "女子", "男人", "女人", "婴儿", "老人", "老者", "年轻人",
-    "小朋友",
-)
 
 # 这些词即使出现在动词前，也不是具体人名；不进入代词分支，直接回退 [未知]。
 _NON_NAME_WORDS = frozenset({"声音", "两人", "三人", "二人"})
@@ -220,23 +194,6 @@ def _mask_quote_interiors(
             if chars[index] not in "\r\n":
                 chars[index] = " "
     return "".join(chars)
-
-
-def _resolve_wordlist(
-    options: Mapping[str, Any], option_name: str, ctx: Context
-) -> list[str]:
-    reference = options.get(option_name)
-    if not isinstance(reference, str) or not reference:
-        raise ValueError(
-            f"config.speaker_attribution.{option_name} 必须配置为 wordlists 中的词表名"
-        )
-    if reference not in ctx.wordlists:
-        available = "、".join(ctx.wordlists) or "（无）"
-        raise ValueError(
-            f"config.speaker_attribution.{option_name} 引用了未加载的词表 {reference!r}；"
-            f"可用词表: {available}"
-        )
-    return ctx.wordlists[reference]
 
 
 def _clean_candidate(raw: str, speech_forms_list: list[str]) -> str:
@@ -922,9 +879,16 @@ class SpeakerAttributionRule(Rule):
         paragraph_clipping = self._paragraph_boundary_clipping(options)
         mask_quotes = self._mask_quote_interiors(options)
         fallback_limit = self._fallback_limit(options)
-        forms = speech_forms(_resolve_wordlist(options, "speech_verbs", ctx))
+        forms = speech_forms(
+            resolve_wordlist(
+                options, "speech_verbs", ctx, owner="config.speaker_attribution"
+            )
+        )
         exclusions = resolve_exclusions(
-            options, "speech_verb_exclusions", ctx
+            options,
+            "speech_verb_exclusions",
+            ctx,
+            owner="config.speaker_attribution",
         )
         names = self._names(options, ctx)
         pronouns = self._pronouns(options, ctx)
@@ -1213,7 +1177,7 @@ class SpeakerAttributionRule(Rule):
     ) -> _PronounMatcher:
         reference = options.get("pronouns")
         if reference is None:
-            return _PronounMatcher(_DEFAULT_PRONOUNS)
+            return _PronounMatcher(DEFAULT_PRONOUNS)
         if not isinstance(reference, str) or not reference:
             raise ValueError(
                 "config.speaker_attribution.pronouns 必须配置为 wordlists 中的词表名"

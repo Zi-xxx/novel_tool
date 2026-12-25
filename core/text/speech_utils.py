@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from core.rule_base import Context
+from core.text.wordlist_ref import resolve_wordlist
 
 
 def speech_forms(cores: Iterable[str]) -> list[str]:
@@ -31,21 +32,17 @@ def resolve_exclusions(
     options: Mapping[str, Any],
     option_name: str,
     ctx: Context,
+    *,
+    owner: str,
 ) -> list[str]:
-    """读取可选的误判排除短语词表；未配置时返回空列表。"""
-    reference = options.get(option_name)
-    if reference is None:
+    """读取可选的误判排除短语词表；未配置时返回空列表。
+
+    配置了引用就必须指向已加载的词表（校验与报错文案由 ``resolve_wordlist`` 统一负责）。
+    """
+    if options.get(option_name) is None:
         return []
-    if not isinstance(reference, str) or not reference:
-        raise ValueError(
-            f"{option_name} 必须配置为 wordlists 中的词表名"
-        )
-    if reference not in ctx.wordlists:
-        available = "、".join(ctx.wordlists) or "（无）"
-        raise ValueError(
-            f"{option_name} 引用了未加载的词表 {reference!r}；可用词表: {available}"
-        )
-    return [phrase for phrase in ctx.wordlists[reference] if phrase]
+    words = resolve_wordlist(options, option_name, ctx, owner=owner)
+    return [phrase for phrase in words if phrase]
 
 
 def exclusion_spans(

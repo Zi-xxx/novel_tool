@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from core.quote_candidates import scan_quote_candidates
-from rules.quote_fragments import iter_quote_fragments
+from core.text.quote_fragments import iter_quote_fragments
 from ui.services.editors_store import EditorEntry
 from ui.services.quote_candidates_service import (
     append_to_non_dialogue_quotes,

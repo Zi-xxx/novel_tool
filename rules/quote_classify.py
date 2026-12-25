@@ -9,14 +9,15 @@ from dataclasses import dataclass
 from typing import Any
 
 from core.rule_base import Context, Rule
-from rules.quote_fragments import scan_quotes
-from rules.speech_utils import (
+from core.text.quote_fragments import scan_quotes
+from core.text.speech_utils import (
     excluded_hit_counts,
     exclusion_spans,
     find_speech_hit,
     resolve_exclusions,
     speech_forms,
 )
+from core.text.wordlist_ref import resolve_wordlist
 
 LABELS = ("dialogue", "special", "unknown")
 MATCHED_RULE_KINDS = (
@@ -52,7 +53,7 @@ _TRAILING_EXCLUDE_RE = re.compile(
 # 闭引号后同一行紧跟列举接续词（“「红富士」和青苹果…”）时不算台词。
 _TRAILING_LIST_AFTER_RE = re.compile(r"^(?:以及|还有|和|与|及|或|、|；|;|等)")
 
-# 引号片段的定位与配对由 rules.quote_fragments.scan_quotes 负责（方向性引号走 LIFO
+# 引号片段的定位与配对由 core.text.quote_fragments.scan_quotes 负责（方向性引号走 LIFO
 # 栈配对，直引号走逐行正则）：未闭合的开引号不会再借用后文的闭引号，原样留在文本里，
 # 只在报告里计数 unclosed_open / orphan_close，不进入 ctx.classifications。
 
@@ -460,23 +461,6 @@ def _classify(signals: _Signals) -> tuple[str, str]:
     return "unknown", "fallback"
 
 
-def _resolve_wordlist(
-    options: Mapping[str, Any], option_name: str, ctx: Context
-) -> list[str]:
-    reference = options.get(option_name)
-    if not isinstance(reference, str) or not reference:
-        raise ValueError(
-            f"config.quote_classify.{option_name} 必须配置为 wordlists 中的词表名"
-        )
-    if reference not in ctx.wordlists:
-        available = "、".join(ctx.wordlists) or "（无）"
-        raise ValueError(
-            f"config.quote_classify.{option_name} 引用了未加载的词表 {reference!r}；"
-            f"可用词表: {available}"
-        )
-    return ctx.wordlists[reference]
-
-
 class QuoteClassifyRule(Rule):
     """定位引号片段并按上下文分类，结果追加到 ``ctx.classifications``。
 
@@ -602,12 +586,24 @@ class QuoteClassifyRule(Rule):
         context_chars = self._context_chars(options)
         unknown_report_limit = self._unknown_report_limit(options)
         quote_words = self._non_dialogue_quotes(options, ctx)
-        forms = speech_forms(_resolve_wordlist(options, "speech_verbs", ctx))
+        forms = speech_forms(
+            resolve_wordlist(
+                options, "speech_verbs", ctx, owner="config.quote_classify"
+            )
+        )
         exclusions = resolve_exclusions(
-            options, "speech_verb_exclusions", ctx
+            options,
+            "speech_verb_exclusions",
+            ctx,
+            owner="config.quote_classify",
         )
         triggers = _ordered_words(
-            _resolve_wordlist(options, "non_dialogue_triggers", ctx)
+            resolve_wordlist(
+                options,
+                "non_dialogue_triggers",
+                ctx,
+                owner="config.quote_classify",
+            )
         )
         post_triggers = self._post_triggers(options, ctx)
         patterns = _compile_patterns(options)
@@ -819,7 +815,9 @@ class QuoteClassifyRule(Rule):
             return {}
         lookup: dict[str, str] = {}
         for word in _ordered_words(
-            _resolve_wordlist(options, "non_dialogue_quotes", ctx)
+            resolve_wordlist(
+                options, "non_dialogue_quotes", ctx, owner="config.quote_classify"
+            )
         ):
             key = "".join(word.split())
             if key and key not in lookup:
@@ -834,7 +832,9 @@ class QuoteClassifyRule(Rule):
         if reference is None:
             return []
         return _ordered_words(
-            _resolve_wordlist(options, "post_quote_triggers", ctx)
+            resolve_wordlist(
+                options, "post_quote_triggers", ctx, owner="config.quote_classify"
+            )
         )
 
     @staticmethod
