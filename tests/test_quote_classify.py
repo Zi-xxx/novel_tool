@@ -6,11 +6,8 @@ from pathlib import Path
 from core.pipeline import Pipeline
 from core.rule_base import Context
 from core.io import read_text
-from rules.quote_classify import (
-    QuoteClassifyRule,
-    _window_after,
-    _window_before,
-)
+from rules.quote_classify import QuoteClassifyRule
+from rules.quote_signals import _window_after, _window_before
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -73,7 +73,17 @@ core/
     wordlist_ref.py     词表引用解析与报错文案
     apostrophe.py       英文撇号判定
     defaults.py         内置兜底词表（speech_verbs / pronouns 唯一副本）
-rules/                  具体规则实现（每条规则一个模块）
+rules/                  具体规则实现（每条规则一个主模块，判定优先级留在主模块）
+  speaker_evidence/     说话人归属的证据子模块（按证据来源分文件，纯函数、不 import 主模块）
+    pronouns.py         代词/称谓词匹配器
+    window.py           段落窗口、引号内部打码与共享字符集
+    names.py            人名/代词候选清洗与解析（定语守卫、兼语、最早提及、重叠告警）
+    verb.py             证据 1：开引号前上下文里的言语动词
+    comma.py            证据 2：逗号尾置台词前的分句主语
+    colon.py            证据 3/4：冒号引导句主语与听者线索回填
+    post_quote.py       证据 5：闭引号后紧邻叙述的主语
+    narrative.py        证据 6：开引号前最后一个完整叙述句的主语
+  quote_signals.py      引号分类的证据提取与后处理（窗口/模式/触发词/尾置标签/一致性传播）
 ui/
   app.py                Tkinter 主窗口入口
   pages/                页面与规则详情弹窗
