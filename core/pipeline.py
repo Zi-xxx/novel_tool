@@ -40,7 +40,7 @@ class Pipeline:
         self.output_encoding = output_encoding
 
     @classmethod
-    def from_config(cls, config_path: str | Path) -> "Pipeline":
+    def from_config(cls, config_path: str | Path) -> Pipeline:
         """读取 YAML，动态导入并实例化 ``模块路径:类名`` 形式的规则。"""
         path = Path(config_path)
         try:

@@ -110,6 +110,10 @@
 
 ## 四、建议的用法
 
+> 机器校验：`tests/test_syn_baseline.py` 读取 `tests/golden/syn_baseline.json`，逐项核对 10 篇 `syn_*` 的聚合基线与逐篇计数
+> （合计引号 316：dialogue 297 / special 12 / unknown 7 ≈ 2.2%；对白 297 条中 fallback 74 ≈ 24.9%），
+> 质量门要求 `unknown_ratio ≤ 0.03`、`fallback_ratio ≤ 0.26`；逐字节输出另由 `tests/test_golden_samples.py` 锁定。
+
 1. **回归基线**：`syn_01`~`syn_05` 的报告计数（见上表，2026-12-25 新基线）可直接写成断言，例如“syn_01：total=29、dialogue=29、unknown=0、post_speech_verb=2、comma_trailing=1、speaker 分布：explicit_name 5 / pronoun 12 / colon_subject 3 / comma_subject 1 / post_quote 5 / fallback 3”。`syn_02` 仍余 1 条 unknown（句号后直接开引号，不属于现有证据形态），可作为“未过度放宽”的守门样例。
 2. **缺陷修复的验收样例**：`syn_06`（A1~A6）、`syn_07`（B1~B9）、`syn_03/08`（软换行）可直接作为修复前后对照；修复后重点看 `unknown` 是否回落、错误归属（B1/B2/B8）是否消失、`syn_06` 的巨型吞并片段是否拆开。
 3. **默认配置之外的专项测试**：`syn_02` 可配 `quote_normalize.target_style: curly` 或 `ellipsis_normalize.form: single` 再跑一遍；`syn_04` 可在 `speaker_aliases.yaml` 中把 `我` 改成其他归并名验证 alias 规则。

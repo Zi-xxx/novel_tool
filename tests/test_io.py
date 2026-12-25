@@ -11,12 +11,12 @@ from core.io import TextDecodeError, atomic_write_bytes, decode_bytes, read_text
 
 class EncodingTests(unittest.TestCase):
     def test_plain_utf8(self) -> None:
-        text, encoding = decode_bytes("中文「引号」".encode("utf-8"))
+        text, encoding = decode_bytes("中文「引号」".encode())
         self.assertEqual(text, "中文「引号」")
         self.assertEqual(encoding, "utf-8")
 
     def test_utf8_with_bom_strips_bom(self) -> None:
-        text, encoding = decode_bytes(codecs.BOM_UTF8 + "正文".encode("utf-8"))
+        text, encoding = decode_bytes(codecs.BOM_UTF8 + "正文".encode())
         self.assertEqual(text, "正文")
         self.assertEqual(encoding, "utf-8-sig")
 
@@ -53,7 +53,7 @@ class EncodingTests(unittest.TestCase):
 
             target = root / "a" / "b" / "out.txt"
             write_text(target, text, encoding="utf-8")
-            self.assertEqual(target.read_bytes(), "第一行\r\n第二行".encode("utf-8"))
+            self.assertEqual(target.read_bytes(), "第一行\r\n第二行".encode())
 
     def test_unknown_write_encoding_raises_value_error(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

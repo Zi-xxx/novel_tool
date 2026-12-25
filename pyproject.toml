@@ -1,0 +1,30 @@
+[project]
+name = "novel-tool"
+version = "0.1.0"
+description = "规则插件化、配置驱动的小说文本预处理工具（CLI + Tkinter + Yovoice 输出）"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pyinstaller>=6.0",
+    "ruff>=0.6",
+]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+extend-exclude = ["build", "dist", "output", ".workbuddy"]
+
+[tool.ruff.lint]
+# 默认规则集：语法错误/未定义名（E、F）、空白与换行（W）、导入排序（I）、
+# 现代语法升级（UP）、常见缺陷模式（B）。
+select = ["E", "F", "W", "I", "UP", "B"]
+# 文档字符串与中文注释按字符数计长，长期存在少量超长行，不做硬性门禁。
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["core", "rules", "ui"]

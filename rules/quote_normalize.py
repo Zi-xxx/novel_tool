@@ -9,7 +9,6 @@ from typing import Any
 from core.rule_base import Context, Rule
 from core.text.apostrophe import is_word_apostrophe
 
-
 # 目标风格 -> {引号类别: (开引号, 闭引号)}
 _TARGETS: dict[str, dict[str, tuple[str, str]]] = {
     "corner": {"double": ("「", "」"), "single": ("『", "』")},

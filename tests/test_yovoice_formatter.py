@@ -37,7 +37,7 @@ def build_records(
             "label": label,
             "matched_rule": "synthetic",
         }
-        for match, label in zip(matches, labels)
+        for match, label in zip(matches, labels, strict=True)
     ]
 
 

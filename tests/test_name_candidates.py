@@ -9,13 +9,13 @@ from pathlib import Path
 
 import main as cli_main
 from core.name_candidates import render_candidate_report, scan_name_candidates
+from ui.services.editors_store import EditorEntry
 from ui.services.name_candidates_service import (
     append_to_characters,
     character_editor_entry,
     scan_candidates_from_file,
     wordlists_for_scan,
 )
-from ui.services.editors_store import EditorEntry
 
 ROOT = Path(__file__).resolve().parents[1]
 

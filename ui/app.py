@@ -9,10 +9,10 @@ from __future__ import annotations
 import importlib
 import inspect
 import sys
-import traceback
-from pathlib import Path
-
 import tkinter as tk
+import traceback
+import types
+from pathlib import Path
 from tkinter import scrolledtext, ttk
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -42,9 +42,11 @@ def _add_error_tab(notebook: ttk.Notebook, module_path: str, exc: BaseException)
     notebook.add(frame, text=f"⚠ {module_path.rsplit('.', 1)[-1]}")
 
 
-def _build_page(module: object, notebook: ttk.Notebook, state: AppState | None) -> tk.Widget:
+def _build_page(
+    module: types.ModuleType, notebook: ttk.Notebook, state: AppState | None
+) -> tk.Widget:
     """兼容 ``build(parent)`` 与 ``build(parent, state=None)`` 两种页面签名。"""
-    builder = getattr(module, "build")
+    builder = module.build
     try:
         params = inspect.signature(builder).parameters
     except (TypeError, ValueError):

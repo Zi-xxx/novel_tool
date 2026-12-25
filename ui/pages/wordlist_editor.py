@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import messagebox, scrolledtext, ttk
 from typing import Any
 
+from ui.services.app_state import AppState
 from ui.services.editors_store import (
     EditorEntry,
     format_kv_value,
@@ -21,7 +22,6 @@ from ui.services.fileio import (
     read_document,
     write_document,
 )
-from ui.services.app_state import AppState
 from ui.services.paths import editors_config_path
 
 TITLE = "词表编辑"

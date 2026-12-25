@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import queue
 import threading
-import traceback
 import tkinter as tk
+import traceback
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 from typing import Any
 
@@ -385,7 +385,7 @@ class SpeakerAliasPage(ttk.Frame):
     def _refresh_group_tree(self) -> None:
         self.group_tree.delete(*self.group_tree.get_children())
         self._group_iid_to_canonical.clear()
-        for index, group in enumerate(self._groups):
+        for group in self._groups:
             canonical = group["canonical"]
             iid = self.group_tree.insert(
                 "", "end", values=(canonical, "、".join(group.get("aliases", [])))

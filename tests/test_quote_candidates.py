@@ -141,12 +141,12 @@ class QuoteCandidatesServiceTests(unittest.TestCase):
 
     def test_append_preserves_crlf_and_bom(self) -> None:
         self.wordlist.write_bytes(
-            b"\xef\xbb\xbf" + "已有\r\n".encode("utf-8")
+            b"\xef\xbb\xbf" + "已有\r\n".encode()
         )
         append_to_non_dialogue_quotes(["自由世界"], entry=self._entry())
         self.assertEqual(
             self.wordlist.read_bytes(),
-            b"\xef\xbb\xbf" + "已有\r\n自由世界\r\n".encode("utf-8"),
+            b"\xef\xbb\xbf" + "已有\r\n自由世界\r\n".encode(),
         )
 
 

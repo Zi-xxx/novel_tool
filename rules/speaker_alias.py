@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 from core.rule_base import Context, Rule
 from core.speaker_alias import (

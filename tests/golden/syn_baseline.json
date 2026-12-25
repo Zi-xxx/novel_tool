@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "config": "config/rules.yaml",
+  "scope": "test_samples/syn_*.txt",
+  "thresholds": {
+    "unknown_ratio_max": 0.03,
+    "fallback_ratio_max": 0.26
+  },
+  "summary": {
+    "samples": 10,
+    "quotes_total": 316,
+    "dialogue": 297,
+    "special": 12,
+    "unknown": 7,
+    "unknown_ratio": 0.0222,
+    "speaker_total": 297,
+    "fallback": 74,
+    "fallback_ratio": 0.2492,
+    "unclosed_open": 1,
+    "orphan_close": 0,
+    "name_overlap_warnings": 1
+  },
+  "by_classify_rule": {
+    "adjacent_dialogue": 1,
+    "colon": 57,
+    "comma_trailing": 38,
+    "fallback": 7,
+    "line_start_quote": 93,
+    "non_dialogue_pattern": 7,
+    "post_quote_trigger": 2,
+    "post_speech_verb": 6,
+    "short_quote": 3,
+    "speech_verb": 64,
+    "standalone_line": 38
+  },
+  "by_attribution_method": {
+    "colon_implied": 3,
+    "colon_subject": 45,
+    "comma_subject": 28,
+    "explicit_name": 14,
+    "fallback": 74,
+    "post_quote": 73,
+    "pronoun": 60
+  },
+  "per_sample": {
+    "syn_01_standard_corner.txt": {
+      "total": 29,
+      "dialogue": 29,
+      "special": 0,
+      "unknown": 0,
+      "fallback": 4
+    },
+    "syn_02_curly_quotes_punctuation.txt": {
+      "total": 32,
+      "dialogue": 31,
+      "special": 0,
+      "unknown": 1,
+      "fallback": 10
+    },
+    "syn_03_softwrap_35.txt": {
+      "total": 25,
+      "dialogue": 25,
+      "special": 0,
+      "unknown": 0,
+      "fallback": 11
+    },
+    "syn_04_pronoun_and_special_quotes.txt": {
+      "total": 35,
+      "dialogue": 24,
+      "special": 10,
+      "unknown": 1,
+      "fallback": 7
+    },
+    "syn_05_colon_and_implied.txt": {
+      "total": 38,
+      "dialogue": 38,
+      "special": 0,
+      "unknown": 0,
+      "fallback": 12
+    },
+    "syn_06_bug_quote_format.txt": {
+      "total": 27,
+      "dialogue": 20,
+      "special": 2,
+      "unknown": 5,
+      "fallback": 9
+    },
+    "syn_07_bug_speaker_heuristics.txt": {
+      "total": 45,
+      "dialogue": 45,
+      "special": 0,
+      "unknown": 0,
+      "fallback": 7
+    },
+    "syn_08_bug_softwrap_crlf.txt": {
+      "total": 27,
+      "dialogue": 27,
+      "special": 0,
+      "unknown": 0,
+      "fallback": 6
+    },
+    "syn_09_gb18030_crlf.txt": {
+      "total": 29,
+      "dialogue": 29,
+      "special": 0,
+      "unknown": 0,
+      "fallback": 4
+    },
+    "syn_10_utf16le_bom.txt": {
+      "total": 29,
+      "dialogue": 29,
+      "special": 0,
+      "unknown": 0,
+      "fallback": 4
+    }
+  }
+}

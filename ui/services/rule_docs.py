@@ -184,7 +184,7 @@ def _wordlist_refs(
         return ()
     refs: list[WordlistRef] = []
     seen: set[str] = set()
-    for param, value in values.items():
+    for value in values.values():
         if not isinstance(value, str) or value not in wordlist_spec:
             continue
         if value in seen:

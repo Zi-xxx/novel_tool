@@ -199,7 +199,7 @@ class SpeakerAttributionRuleTests(unittest.TestCase):
                 "label": label,
                 "matched_rule": "synthetic",
             }
-            for match, label in zip(matches, labels)
+            for match, label in zip(matches, labels, strict=True)
         ]
 
         ctx, before = run_attribution(source, records)

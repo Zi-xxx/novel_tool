@@ -19,7 +19,7 @@
 python -m pip install -r requirements.txt
 ```
 
-开发与打包（含 PyInstaller、测试）：
+开发、打包与质量门（含 PyInstaller、ruff、测试）：
 
 ```bash
 python -m pip install -r requirements-dev.txt
@@ -89,7 +89,14 @@ ui/
   pages/                页面与规则详情弹窗
   services/             配置读写、运行报告、规则说明等无界面逻辑
 tests/                  unittest 单测（golden/samples_snapshot.json 为 26 个样例的行为快照）
+  golden/
+    samples_snapshot.json  26 个样例的输出与上下文哈希快照（golden 质量门）
+    syn_baseline.json      syn_01~syn_10 聚合基线与质量门阈值（unknown/fallback 占比上限）
+  test_golden_samples.py   逐字节锁定全部样例输出
+  test_syn_baseline.py     syn 聚合基线快照与质量门
 test_samples/           回归样例（真实章节，用于核对报告计数）
+pyproject.toml          项目元数据与 ruff 配置
+.github/workflows/ci.yml CI：ruff 检查 + 多平台/多 Python 版本单测
 main.py                 命令行入口
 build.bat               PyInstaller 打包脚本
 ```
@@ -160,6 +167,29 @@ python -m unittest discover -s tests -t .
 ```
 
 说明：`test_samples/` 下的样例章节用于回归测试（报告计数与样例文本对应）。如果该样例不适合随仓库分发，请替换为自备文本，并同步调整 `tests/test_ui_services.py` 中的计数断言。
+
+## 质量门（lint + 测试 + 基线快照）
+
+本地执行与 CI（`.github/workflows/ci.yml`）一致的两条命令：
+
+```bash
+python -m ruff check .
+python -m unittest discover -s tests -t .
+```
+
+- **ruff**：配置在 `pyproject.toml`（`E/F/W/I/UP/B` 规则集，忽略 `E501` 行长；`build/`、`dist/`、`output/` 不检查）。
+- **golden 快照**（`tests/test_golden_samples.py` + `tests/golden/samples_snapshot.json`）：锁定 `test_samples/` 全部 26 个样例的输出哈希与分类/归属/报告哈希，任何行为变化都会失败。
+- **syn 聚合基线与质量门**（`tests/test_syn_baseline.py` + `tests/golden/syn_baseline.json`）：锁定 `syn_01`~`syn_10` 的聚合指标（当前：引号 316、unknown 7 = 2.22%、对白 297、fallback 74 = 24.92%），并按 `thresholds` 要求 `unknown_ratio ≤ 0.03`、`fallback_ratio ≤ 0.26`。
+- **有意调整规则后更新快照**（PowerShell）：
+
+```powershell
+$env:NOVEL_TOOL_UPDATE_GOLDEN = "1"
+python -m unittest tests.test_golden_samples tests.test_syn_baseline
+Remove-Item Env:NOVEL_TOOL_UPDATE_GOLDEN
+```
+
+  更新不会自动放宽 `syn_baseline.json` 的 `thresholds`；如需放宽须人工评审后单独修改。
+- **CI**：GitHub Actions 在 push 到 `main` / PR 时运行 ruff，并在 Ubuntu 与 Windows 的 Python 3.10、3.12 上运行全量单测；无显示环境（如 Linux 无 tkinter）时 Tk 页面测试自动跳过。
 
 ## 打包为 exe
 

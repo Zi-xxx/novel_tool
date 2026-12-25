@@ -200,14 +200,14 @@ class PipelineTests(unittest.TestCase):
         pipeline = Pipeline.from_config(ROOT / "config" / "rules.yaml")
         input_path = self.tmp / "in.txt"
         output_path = self.tmp / "out.txt"
-        input_path.write_bytes('他说："你好，“世界”。"\r\n'.encode("utf-8"))
+        input_path.write_bytes('他说："你好，“世界”。"\r\n'.encode())
 
         output = pipeline.run_file(input_path, output_path)
 
         self.assertEqual(output, "[旁白] 他说：\n[他] 你好，「世界」。\n")
         self.assertEqual(
             output_path.read_bytes(),
-            "[旁白] 他说：\n[他] 你好，「世界」。\n".encode("utf-8"),
+            "[旁白] 他说：\n[他] 你好，「世界」。\n".encode(),
         )
         self.assertEqual(
             [rule.name for rule in pipeline.rules],

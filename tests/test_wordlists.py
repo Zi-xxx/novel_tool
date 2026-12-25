@@ -186,7 +186,7 @@ class ExternalWordlistTests(unittest.TestCase):
             speech_file = tmp / "wordlists" / "speech_verbs.txt"
             raw = speech_file.read_bytes()
             self.assertTrue(raw.endswith(b"\n"))
-            speech_file.write_bytes(raw + "呢喃\n".encode("utf-8"))
+            speech_file.write_bytes(raw + "呢喃\n".encode())
 
             # 重新加载配置后，同一规则自动派生“呢喃道”并优先命中
             after = Pipeline.from_config(config_path)

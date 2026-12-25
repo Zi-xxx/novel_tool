@@ -3,9 +3,9 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
+from core.io import read_text
 from core.pipeline import Pipeline
 from core.rule_base import Context
-from core.io import read_text
 from rules.quote_classify import QuoteClassifyRule
 from rules.quote_signals import _window_after, _window_before
 
@@ -1372,7 +1372,7 @@ class QuotePairingTests(unittest.TestCase):
         spans = [(record["start"], record["end"]) for record in ctx.classifications]
         self.assertEqual(len(spans), 5)
         self.assertEqual(spans, sorted(spans))
-        for (_, prev_end), (next_start, _) in zip(spans, spans[1:]):
+        for (_, prev_end), (next_start, _) in zip(spans, spans[1:], strict=False):
             self.assertLessEqual(prev_end, next_start)
         for record in ctx.classifications:
             self.assertEqual(

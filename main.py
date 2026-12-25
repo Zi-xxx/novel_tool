@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 from core.io import TextDecodeError, read_text
 from core.name_candidates import render_candidate_report, scan_name_candidates
