@@ -13,11 +13,17 @@
 ## 环境与安装
 
 - Python 3.10+（开发和打包使用 Python 3.14，GUI 需要标准库 `tkinter`）
-- 运行时依赖只有 PyYAML：
+- 运行时依赖只有 PyYAML。建议在项目根目录创建虚拟环境后再安装依赖（Windows PowerShell）：
 
-```bash
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
+
+cmd 使用 `.venv\Scripts\activate.bat`，macOS/Linux 使用 `source .venv/bin/activate`；`.venv/`（以及 `venv/`）已在 `.gitignore` 中忽略。
+不激活虚拟环境时，也可以直接用 `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`、`.\.venv\Scripts\python.exe main.py ...`；
+打包时先激活虚拟环境，或设置 `$env:PYTHON = ".venv\Scripts\python.exe"` 再运行 `build.bat`。
 
 开发、打包与质量门（含 PyInstaller、ruff、测试）：
 

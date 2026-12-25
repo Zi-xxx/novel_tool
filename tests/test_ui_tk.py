@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import shutil
 import sys
 import tempfile
@@ -41,6 +42,16 @@ class TkPageTests(unittest.TestCase):
             self.root.destroy()
         except tk.TclError:
             pass
+        # 在主线程回收 Tk 控件/变量的引用环，避免后台线程触发 GC 时析构 Tk 对象
+        gc.collect()
+
+    def _wait_scan(self, page) -> None:
+        deadline = time.time() + 5
+        while page._scanning and time.time() < deadline:
+            self.root.update()
+            time.sleep(0.02)
+        self.root.update()
+        self.assertFalse(page._scanning)
 
     def test_populate_notebook_and_error_isolation(self) -> None:
         from ui.app import populate_notebook
@@ -110,7 +121,7 @@ class TkPageTests(unittest.TestCase):
             page._min_count_var.set("1")
             page._limit_var.set("20")
             page._scan()
-            self.root.update()
+            self._wait_scan(page)
             self.assertGreater(len(page._row_to_name), 0)
             self.assertIn("苔丝", set(page._row_to_name.values()))
 
@@ -128,6 +139,9 @@ class TkPageTests(unittest.TestCase):
                 page._append_selected()
                 self.assertEqual(append_mock.call_count, 1)
                 self.assertIn("苔丝", append_mock.call_args.args[0])
+            # 追加后自动触发的刷新扫描在后台执行
+            self._wait_scan(page)
+            self.assertIn("扫描完成", page._status_var.get())
 
     def test_quote_candidates_page_scan_check_and_append(self) -> None:
         import ui.pages.quote_candidates_page as page_module
@@ -143,7 +157,7 @@ class TkPageTests(unittest.TestCase):
             self.root.update()
             page._file_var.set(str(novel))
             page._scan()
-            self.root.update()
+            self._wait_scan(page)
             self.assertIn("自由世界", set(page._row_to_name.values()))
             self.assertIn("走吧。", set(page._row_to_name.values()))
 
@@ -163,6 +177,126 @@ class TkPageTests(unittest.TestCase):
                 page._append_selected()
                 self.assertEqual(append_mock.call_count, 1)
                 self.assertIn("自由世界", append_mock.call_args.args[0])
+            # 追加后自动触发的刷新扫描在后台执行
+            self._wait_scan(page)
+            self.assertIn("扫描完成", page._status_var.get())
+
+    def test_name_candidates_page_scan_is_async(self) -> None:
+        import ui.pages.name_candidates_page as page_module
+
+        page = page_module.NameCandidatesPage(self.root)
+        self.root.update()
+        page._file_var.set("slow.txt")
+
+        def slow_scan(path, *, min_count=1, limit=None):
+            time.sleep(0.15)
+            return [
+                {
+                    "name": "苔丝",
+                    "count": 2,
+                    "sources": ["dialogue"],
+                    "examples": ["苔丝说"],
+                }
+            ]
+
+        with mock.patch.object(
+            page_module, "scan_candidates_from_file", side_effect=slow_scan
+        ) as scan_mock:
+            page._scan()
+            self.assertTrue(page._scanning)
+            self.assertTrue(page.scan_button.instate(["disabled"]))
+            self.assertEqual(page._status_var.get(), "扫描中，请稍候…")
+            # 扫描期间重复点击不会启动第二个后台任务，主线程仍可处理事件
+            page._scan()
+            self.root.update()
+            self.assertTrue(page._scanning)
+            self._wait_scan(page)
+            self.assertEqual(scan_mock.call_count, 1)
+        self.assertTrue(page.scan_button.instate(["!disabled"]))
+        self.assertEqual(set(page._row_to_name.values()), {"苔丝"})
+        self.assertEqual(page._status_var.get(), "扫描完成：1 条候选。")
+        page.destroy()
+
+    def test_name_candidates_page_scan_failure_resets_state(self) -> None:
+        import ui.pages.name_candidates_page as page_module
+
+        page = page_module.NameCandidatesPage(self.root)
+        self.root.update()
+        page._file_var.set("missing.txt")
+        with mock.patch.object(
+            page_module, "scan_candidates_from_file", side_effect=OSError("文件不存在")
+        ), mock.patch.object(page_module.messagebox, "showerror") as error_mock:
+            page._scan()
+            self._wait_scan(page)
+        self.assertTrue(page.scan_button.instate(["!disabled"]))
+        self.assertEqual(page._status_var.get(), "扫描失败")
+        error_mock.assert_called_once()
+        self.assertEqual(error_mock.call_args.args[0], "扫描失败")
+        self.assertIn("文件不存在", error_mock.call_args.args[1])
+        self.assertEqual(page._row_to_name, {})
+        page.destroy()
+
+    def test_quote_candidates_page_scan_is_async(self) -> None:
+        import ui.pages.quote_candidates_page as page_module
+
+        page = page_module.QuoteCandidatesPage(self.root)
+        self.root.update()
+        page._file_var.set("slow.txt")
+
+        def slow_scan(path, *, min_count=1, limit=None):
+            time.sleep(0.15)
+            return [
+                {
+                    "name": "自由世界",
+                    "count": 3,
+                    "label": "special",
+                    "labels": {"special": 3},
+                    "rules": {"non_dialogue_pattern": 3},
+                    "matched_rule": "non_dialogue_pattern",
+                    "examples": [
+                        {
+                            "line": 1,
+                            "before": "类似于",
+                            "content": "自由世界",
+                            "after": "系列",
+                            "label": "special",
+                            "matched_rule": "non_dialogue_pattern",
+                        }
+                    ],
+                }
+            ]
+
+        with mock.patch.object(
+            page_module, "scan_quote_candidates_from_file", side_effect=slow_scan
+        ) as scan_mock:
+            page._scan()
+            self.assertTrue(page._scanning)
+            self.assertTrue(page.scan_button.instate(["disabled"]))
+            page._scan()
+            self._wait_scan(page)
+            self.assertEqual(scan_mock.call_count, 1)
+        self.assertTrue(page.scan_button.instate(["!disabled"]))
+        self.assertEqual(set(page._row_to_name.values()), {"自由世界"})
+        self.assertEqual(page._status_var.get(), "扫描完成：1 条引号候选。")
+        page.destroy()
+
+    def test_quote_candidates_page_scan_failure_resets_state(self) -> None:
+        import ui.pages.quote_candidates_page as page_module
+
+        page = page_module.QuoteCandidatesPage(self.root)
+        self.root.update()
+        page._file_var.set("bad.txt")
+        with mock.patch.object(
+            page_module, "scan_quote_candidates_from_file", side_effect=ValueError("bad config")
+        ), mock.patch.object(page_module.messagebox, "showerror") as error_mock:
+            page._scan()
+            self._wait_scan(page)
+        self.assertTrue(page.scan_button.instate(["!disabled"]))
+        self.assertEqual(page._status_var.get(), "扫描失败")
+        error_mock.assert_called_once()
+        self.assertEqual(error_mock.call_args.args[0], "扫描失败")
+        self.assertIn("bad config", error_mock.call_args.args[1])
+        page.destroy()
 
     def test_wordlist_editor_save_and_reopen_preserve_format(self) -> None:
         import ui.pages.wordlist_editor as page_module

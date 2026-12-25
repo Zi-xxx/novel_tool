@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import queue
+import threading
 import tkinter as tk
+import traceback
+from collections.abc import Callable
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
@@ -15,6 +19,26 @@ from ui.services.name_candidates_service import (
 TITLE = "人名候选"
 
 
+def _run_scan(
+    scan_func: Callable[..., list[dict[str, Any]]],
+    path: str,
+    min_count: int,
+    limit: int,
+    work_queue: queue.Queue[tuple[str, object]],
+) -> None:
+    """后台线程入口：只做文件扫描与结果投递，不触碰任何 Tk 对象。"""
+    try:
+        candidates = scan_func(path, min_count=min_count, limit=limit)
+    except (OSError, ValueError) as exc:
+        work_queue.put(("error", str(exc)))
+    except Exception as exc:  # 后台线程不能把异常抛给 Tk 主循环
+        work_queue.put(
+            ("error", f"{type(exc).__name__}: {exc}\n\n{traceback.format_exc()}")
+        )
+    else:
+        work_queue.put(("ok", candidates))
+
+
 class NameCandidatesPage(ttk.Frame):
     def __init__(self, parent: tk.Misc, state: AppState | None = None) -> None:
         super().__init__(parent, padding=10)
@@ -22,6 +46,9 @@ class NameCandidatesPage(ttk.Frame):
         self._candidates: list[dict[str, Any]] = []
         self._checked: set[str] = set()
         self._row_to_name: dict[str, str] = {}
+        self._scanning = False
+        self._rescan_after_current = False
+        self._poll_after_id: str | None = None
         self._file_var = tk.StringVar(value=state.current_novel if state else "")
         self._min_count_var = tk.StringVar(value="1")
         self._limit_var = tk.StringVar(value="200")
@@ -61,7 +88,8 @@ class NameCandidatesPage(ttk.Frame):
         ttk.Entry(bar, textvariable=self._limit_var, width=6).grid(
             row=0, column=6, padx=(0, 8)
         )
-        ttk.Button(bar, text="扫描候选", command=self._scan).grid(row=0, column=7)
+        self.scan_button = ttk.Button(bar, text="扫描候选", command=self._scan)
+        self.scan_button.grid(row=0, column=7)
 
         table_frame = ttk.Frame(self)
         table_frame.grid(row=2, column=0, sticky="nsew")
@@ -128,6 +156,8 @@ class NameCandidatesPage(ttk.Frame):
         return value
 
     def _scan(self) -> None:
+        if self._scanning:
+            return
         path = self._file_var.get().strip()
         if not path:
             messagebox.showwarning("未选择文件", "请先选择要扫描的小说 txt 文件。")
@@ -136,13 +166,63 @@ class NameCandidatesPage(ttk.Frame):
         limit = self._parse_int(self._limit_var, "最多显示")
         if min_count is None or limit is None:
             return
+        self._scanning = True
+        self.scan_button.state(["disabled"])
+        self._status_var.set("扫描中，请稍候…")
+        work_queue: queue.Queue[tuple[str, object]] = queue.Queue()
+        threading.Thread(
+            target=_run_scan,
+            args=(scan_candidates_from_file, path, min_count, limit, work_queue),
+            daemon=True,
+        ).start()
+        self._schedule_poll(work_queue)
+
+    def _schedule_poll(self, work_queue: queue.Queue[tuple[str, object]]) -> None:
+        self._poll_after_id = self.after(50, self._poll_scan, work_queue)
+
+    def destroy(self) -> None:
+        if self._poll_after_id is not None:
+            try:
+                self.after_cancel(self._poll_after_id)
+            except tk.TclError:
+                pass
+            self._poll_after_id = None
+        super().destroy()
+
+    def _poll_scan(self, work_queue: queue.Queue[tuple[str, object]]) -> None:
+        self._poll_after_id = None
         try:
-            candidates = scan_candidates_from_file(
-                path, min_count=min_count, limit=limit
-            )
-        except (OSError, ValueError) as exc:
-            messagebox.showerror("扫描失败", str(exc))
+            if not self.winfo_exists():
+                return
+        except tk.TclError:
             return
+        try:
+            kind, payload = work_queue.get_nowait()
+        except queue.Empty:
+            self._schedule_poll(work_queue)
+            return
+        self._scanning = False
+        self.scan_button.state(["!disabled"])
+        if kind == "ok" and isinstance(payload, list):
+            self._apply_candidates(payload)
+            self._status_var.set(f"扫描完成：{len(payload)} 条候选。")
+        else:
+            self._status_var.set("扫描失败")
+            messagebox.showerror("扫描失败", str(payload), parent=self)
+        if self._rescan_after_current:
+            self._rescan_after_current = False
+            self._scan()
+
+    def _request_rescan(self) -> None:
+        """追加词条后刷新候选列表；若后台扫描仍在进行，等它结束后再扫一次。"""
+        if not self._file_var.get().strip():
+            return
+        if self._scanning:
+            self._rescan_after_current = True
+            return
+        self._scan()
+
+    def _apply_candidates(self, candidates: list[dict[str, Any]]) -> None:
         self._candidates = candidates
         self._checked.clear()
         self._row_to_name.clear()
@@ -162,7 +242,6 @@ class NameCandidatesPage(ttk.Frame):
                 ),
             )
             self._row_to_name[iid] = name
-        self._status_var.set(f"扫描完成：{len(candidates)} 条候选。")
 
     def _on_toggle(self, event: tk.Event) -> None:
         iid = self.tree.identify_row(event.y)
@@ -195,9 +274,7 @@ class NameCandidatesPage(ttk.Frame):
         except (OSError, ValueError) as exc:
             messagebox.showerror("写入失败", str(exc))
             return
-        self._status_var.set(f"已加入 {len(added)} 个词条，正在刷新候选列表…")
-        if self._file_var.get().strip():
-            self._scan()
+        self._request_rescan()
         messagebox.showinfo("已加入人物名表", f"新增 {len(added)} 个词条。")
 
 

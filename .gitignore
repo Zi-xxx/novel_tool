@@ -10,3 +10,6 @@ build/
 dist/
 __pycache__/
 .workbuddy/
+# 虚拟环境
+.venv/
+venv/
