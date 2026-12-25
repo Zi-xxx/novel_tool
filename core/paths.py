@@ -37,7 +37,10 @@ def _bundle_root() -> Path:
 
 
 def _exe_dir() -> Path:
-    return Path(sys.executable).resolve().parent
+    # 保留 sys.executable 的原始路径形态（不调用 resolve()）：Windows 上临时目录
+    # 可能以 8.3 短路径（如 RUNNER~1）给出，解析成长路径会让调用方拿到的目录
+    # 与 sys.executable 所在目录不一致。
+    return Path(sys.executable).parent
 
 
 def get_resource_path(rel: str | os.PathLike[str]) -> Path:

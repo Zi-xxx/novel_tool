@@ -48,6 +48,24 @@ wordlists:
 """
 
 
+class DocRule(Rule):
+    """有说明的规则。"""
+
+    name = "demo_rule"
+    title = "示例规则"
+
+    def apply(self, text: str, ctx: Context) -> str:
+        return text
+
+
+class NoDocRule(Rule):
+    name = "no_doc_rule"
+    title = "无注释规则"
+
+    def apply(self, text: str, ctx: Context) -> str:
+        return text
+
+
 class RuleDocsServiceTests(unittest.TestCase):
     def test_real_rules_have_docstring_config_source_and_wordlists(self) -> None:
         docs = load_rule_docs(ACTIVE_ENTRIES, rules_config_path())
@@ -128,25 +146,8 @@ class RuleDocsServiceTests(unittest.TestCase):
 
     def test_missing_docstring_gets_informative_fallback(self) -> None:
         module = types.ModuleType("fake_rule_module")
-
-        class DocRule(Rule):
-            """有说明的规则。"""
-
-            name = "demo_rule"
-            title = "示例规则"
-
-            def apply(self, text: str, ctx: Context) -> str:
-                return text
-
-        class NoDocRule(Rule):
-            name = "no_doc_rule"
-            title = "无注释规则"
-
-            def apply(self, text: str, ctx: Context) -> str:
-                return text
-
-        DocRule.__qualname__ = "DocRule"
-        NoDocRule.__qualname__ = "NoDocRule"
+        # 使用模块顶层定义的规则类：inspect.getsource 在 Python 3.10/3.12 上
+        # 不支持读取函数内定义的局部类，顶层类在各版本行为一致。
         module.DocRule = DocRule  # type: ignore[attr-defined]
         module.NoDocRule = NoDocRule  # type: ignore[attr-defined]
         sys.modules["fake_rule_module"] = module
