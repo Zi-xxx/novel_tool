@@ -311,6 +311,16 @@ class PipelineTests(unittest.TestCase):
         )
         self.assertEqual(pipeline.context.config, data["config"])
 
+    def test_length_changing_rule_between_classify_and_attribution_is_rejected(self) -> None:
+        pipeline = Pipeline.from_config(ROOT / "config" / "rules.yaml")
+        insert_at = [rule.name for rule in pipeline.rules].index(
+            "speaker_attribution"
+        )
+        pipeline.rules.insert(insert_at, AddSuffixRule())
+
+        with self.assertRaisesRegex(ValueError, "quote_classify.*speaker_attribution"):
+            pipeline.run("许嘉怡低声道：「快走。」\n")
+
     def test_real_pipeline_reuses_classifications_and_speakers_across_runs(self) -> None:
         pipeline = Pipeline.from_config(ROOT / "config" / "rules.yaml")
         text = "许嘉怡低声道：「快走。」\n他没有回头，低声道：「别管我。」\n"

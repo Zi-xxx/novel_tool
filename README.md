@@ -101,6 +101,8 @@ build.bat               PyInstaller 打包脚本
 
 > 会改变文本长度的规则（前面三条）必须排在 `quote_classify` 之前；每次 `Pipeline.run()` 都会清空 `report` / `classifications` / `speakers`，同一 `Pipeline` 实例可重复使用（`config` 与 `wordlists` 保留）。
 >
+> 运行期另有偏移完整性校验，顺序写错会直接报错而不是静默错位：`quote_classify` 在报告中记录分类时的 `text_length`；`speaker_attribution` 在 `apply` 开头要求该长度等于当前文本长度，且每条 `classifications` 的 `start`/`end` 均为整数并满足 `0 <= start < end <= len(text)`、按 `start` 排序后互不重叠，否则抛 `ValueError` 并提示检查两条规则之间的规则顺序。
+>
 > `speaker_attribution` 的 `colon_implied_attribution`（默认 `true`）控制一条保守启发式：当冒号引导句句首没有主语、但句中出现“对/向/瞪着 + 已知人名”的听者线索时，才从同句分句主语或同段上一完整叙述句回填说话人（候选不能是听者本人）；设为 `false` 可完全关闭。
 >
 > `speaker_attribution` 默认只读叙述文本，避免错误归属（`config/rules.yaml`，两个开关默认均为 `true`，单独设为 `false` 即恢复旧行为）：

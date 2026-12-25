@@ -276,6 +276,42 @@ class SpeakerAttributionRuleTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     run_attribution(source, [record], options=options)
 
+    def test_misaligned_offsets_or_text_length_are_rejected(self) -> None:
+        source = "许嘉怡低声道：「快走。」"
+        record = dialogue_record(source)
+
+        # 偏移超出当前文本（例如分类后有规则缩短了文本）
+        out_of_range = {**record, "end": len(source) + 1}
+        with self.assertRaisesRegex(ValueError, "start/end"):
+            run_attribution(source, [out_of_range])
+
+        # quote_classify 记录的分类长度与当前文本不一致（中间插入了改长度规则）
+        ctx = Context(
+            config={"speaker_attribution": dict(DEFAULT_OPTIONS)},
+            wordlists=dict(DEFAULT_WORDLISTS),
+            classifications=[dict(record)],
+            report={"quote_classify": {"text_length": len(source) + 1}},
+        )
+        with self.assertRaisesRegex(ValueError, "文本长度不一致"):
+            SpeakerAttributionRule().apply(source, ctx)
+
+        # 区间互相重叠同样拒绝
+        overlap = [
+            {**record, "start": 0, "end": 5},
+            {**record, "start": 3, "end": 8},
+        ]
+        with self.assertRaisesRegex(ValueError, "重叠"):
+            run_attribution(source, overlap)
+
+        # 缺少 quote_classify 报告时仍做偏移边界校验
+        out_of_range_ctx = Context(
+            config={"speaker_attribution": dict(DEFAULT_OPTIONS)},
+            wordlists=dict(DEFAULT_WORDLISTS),
+            classifications=[dict(out_of_range)],
+        )
+        with self.assertRaisesRegex(ValueError, "start/end"):
+            SpeakerAttributionRule().apply(source, out_of_range_ctx)
+
 
 
 class SpeakerAttributionExtendedTests(unittest.TestCase):

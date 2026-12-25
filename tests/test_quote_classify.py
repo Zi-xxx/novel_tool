@@ -62,6 +62,7 @@ class QuoteClassifyRuleTests(unittest.TestCase):
             ],
         )
         report = ctx.report["quote_classify"]
+        self.assertEqual(report["text_length"], len(source))
         self.assertEqual(
             (report["context_chars"], report["total"], report["counts"], report["propagated"]),
             (8, 1, {"dialogue": 1, "special": 0, "unknown": 0}, 0),

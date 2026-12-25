@@ -575,6 +575,7 @@ class QuoteClassifyRule(Rule):
     同样留在文本里，只计数 ``orphan_close``。
 
     本规则原样返回文本，不修改字符；报告写入 ``ctx.report["quote_classify"]``：
+    ``text_length``（分类时的文本长度，供后续只读规则校验偏移是否仍与文本一致）、
     ``context_chars``、``total``、``counts``、``propagated``、``by_matched_rule``
     （各匹配规则类别条数）、``speech_verb_hits`` / ``speech_verb_excluded``
     （各言语动词命中与被排除短语命中次数）、``trigger_hits``、
@@ -784,6 +785,7 @@ class QuoteClassifyRule(Rule):
 
         ctx.classifications.extend(records)
         ctx.report[self.name] = {
+            "text_length": len(text),
             "context_chars": context_chars,
             "total": len(records),
             "counts": counts,

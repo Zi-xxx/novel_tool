@@ -892,6 +892,14 @@ class SpeakerAttributionRule(Rule):
     本规则不改写文本、不修改 ``ctx.classifications``；每条 ``ctx.speakers`` 元素：
       ``{"start": int, "end": int, "speaker": str, "matched_rule": str}``，
     ``start``/``end`` 与对应 classification 相同，供输出规则按区间匹配。
+
+    进入本规则时会先校验偏移完整性：若存在 ``ctx.report["quote_classify"]``
+    且其中记录了 ``text_length``，该长度必须等于当前文本长度；同时每条
+    ``ctx.classifications`` 的 ``start``/``end`` 必须是整数且满足
+    ``0 <= start < end <= len(text)``、按 ``start`` 排序后互不重叠。任一条件
+    不满足直接抛 ``ValueError``——避免在 quote_classify 与本规则之间插入改变
+    文本长度的规则后，静默按错位偏移产出错误的说话人归属。
+
     报告写入 ``ctx.report["speaker_attribution"]``：``context_chars``、
     ``narration_chars``、``following_chars``、``colon_implied_attribution``、
     ``paragraph_boundary_clipping``、``mask_quote_interiors``、
@@ -905,6 +913,7 @@ class SpeakerAttributionRule(Rule):
     title = "说话人归属"
 
     def apply(self, text: str, ctx: Context) -> str:
+        self._validate_classifications(text, ctx)
         options = self.options(ctx)
         context_chars = self._context_chars(options)
         narration_chars = self._narration_chars(options)
@@ -1077,6 +1086,60 @@ class SpeakerAttributionRule(Rule):
             "name_overlap_warnings": _name_overlap_warnings(text, names),
         }
         return text
+
+    @staticmethod
+    def _validate_classifications(text: str, ctx: Context) -> None:
+        """校验 classifications 的偏移与当前文本一致，防止规则顺序错位后静默归属。"""
+        length = len(text)
+        quote_report = ctx.report.get("quote_classify")
+        recorded_length: object = None
+        if isinstance(quote_report, Mapping):
+            recorded_length = quote_report.get("text_length")
+            if (
+                isinstance(recorded_length, int)
+                and not isinstance(recorded_length, bool)
+                and recorded_length != length
+            ):
+                raise ValueError(
+                    "quote_classify 记录的分类文本长度与 speaker_attribution 当前"
+                    f"文本长度不一致（分类时 {recorded_length}，当前 {length}）；"
+                    "speaker_attribution 必须紧跟 quote_classify，两者之间不能"
+                    "插入改变文本长度的规则"
+                )
+
+        spans: list[tuple[int, int]] = []
+        for record in ctx.classifications:
+            if not isinstance(record, Mapping):
+                raise ValueError(
+                    f"ctx.classifications 的条目必须是映射，实际为 {record!r}"
+                )
+            start = record.get("start")
+            end = record.get("end")
+            if (
+                isinstance(start, bool)
+                or isinstance(end, bool)
+                or not isinstance(start, int)
+                or not isinstance(end, int)
+                or not (0 <= start < end <= length)
+            ):
+                raise ValueError(
+                    "ctx.classifications 的 start/end 与当前文本不一致；"
+                    "speaker_attribution 必须在 quote_classify 之后运行，"
+                    "且两者之间不能有改变文本长度的规则"
+                    f"（问题条目: {record!r}，文本长度 {length}，"
+                    "quote_classify 记录的长度 "
+                    f"{recorded_length if recorded_length is not None else '（无）'}）"
+                )
+            spans.append((start, end))
+
+        previous_end = 0
+        for start, end in sorted(spans):
+            if start < previous_end:
+                raise ValueError(
+                    "ctx.classifications 的 start/end 区间互相重叠；"
+                    f"文本长度 {length}，区间 {spans!r}"
+                )
+            previous_end = end
 
     @staticmethod
     def _context_chars(options: Mapping[str, Any]) -> int:
