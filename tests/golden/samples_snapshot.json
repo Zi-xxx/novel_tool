@@ -1,0 +1,214 @@
+{
+  "version": 1,
+  "config": "config/rules.yaml",
+  "samples": {
+    "sample_01_引号变体.txt": {
+      "output_sha256": "442143ba4844d6ecc4870645d7269a96d0d8f0eda3463e6c315d20cc93a865f6",
+      "output_chars": 287,
+      "output_lines": 21,
+      "report_sha256": "12e323040fa6a49f97312af43270915fcbe47792c12d57abf83ccd1c7e087cd9",
+      "classifications_sha256": "6c7ee944a6a773fbd1f6bb2db10f7ea82b956f643e7157e6891cb50790e6b974",
+      "speakers_sha256": "ee21f768624d47012a36ea7cd542d9a3fa38d8e4b1a067e8410ccb2b6c7077e0"
+    },
+    "sample_02_特殊引号分类.txt": {
+      "output_sha256": "2c46e6322ff2ef7c606e37d88e5637904504e8670355c491d293be14291e232c",
+      "output_chars": 305,
+      "output_lines": 17,
+      "report_sha256": "65cd7950308bbd087b1f6e6b8975f2b152c30d8309cf023bce18aea96196b4d8",
+      "classifications_sha256": "ba3881de2acdd111d29c8a225c65801056a7778d1055f96e9e84540c68175838",
+      "speakers_sha256": "83d1e02a1f92ae277f991f889f56fe15fce777d021f257c7768d39ff03b63b8c"
+    },
+    "sample_03_说话人归属.txt": {
+      "output_sha256": "8661098879148c569912cabf99e7521e15eb518f51d9e3d99498dd0e5c540915",
+      "output_chars": 478,
+      "output_lines": 28,
+      "report_sha256": "3f7c435acea624272c51ec6d8c9df7ea94fb188c8e276f2bbabdb6344900c84f",
+      "classifications_sha256": "71f29a70878a04daead190bf279557ad068d6ce142474f39645b24e97c61fb3b",
+      "speakers_sha256": "23bdafda9e5ccc5d9471ee39a6e933b098d3a3c1f12fdf0c56a6301e758a9cc8"
+    },
+    "sample_04_归属疑难.txt": {
+      "output_sha256": "1850dffbf846af519e25b89d46d51216277c1bdd8b87166a56943053b4575315",
+      "output_chars": 399,
+      "output_lines": 28,
+      "report_sha256": "c7d4fc04c3dff7fc92786dc3e153ba4bbf161840394be859801e030e999da567",
+      "classifications_sha256": "5031430c5bf59f7e74d6966227a0e3412a846a9666d19ceb61e16b754d18aba9",
+      "speakers_sha256": "e66e51b73be2dc796ee3600567b9e20d79ac94ebfcb19dfa66d69567da06e2ac"
+    },
+    "sample_05_群像与尾置台词.txt": {
+      "output_sha256": "653ea78909aef6ba25b9561cfc6330674d0b39d5a8bf5174cf90f7e41ce116f1",
+      "output_chars": 427,
+      "output_lines": 24,
+      "report_sha256": "f2bf6aeb5c562040eb4be7c21a03276b113353ef46ab3d81a8d9dbefb52a9834",
+      "classifications_sha256": "82cbc83769639f3215701392eebd2d3cfcf501a41402d7fc4da0c09af95b8ef9",
+      "speakers_sha256": "e8e72510065808b2ac77f8d08d78c02b72a54dbc8737ce6cff255326524f9a17"
+    },
+    "sample_06_排除词反例.txt": {
+      "output_sha256": "f4d3d577a8a98f69bf49d32bb5d7225f84fff164d46b6dbe8d8490e23a8acf0a",
+      "output_chars": 387,
+      "output_lines": 23,
+      "report_sha256": "913a901e21687626381b27a03e903145695c767289d98ed87861c035e6bdf3f0",
+      "classifications_sha256": "35d3b9bcc0868d38f9e873c258f9e0ba4d5e2c9a09caabfb002e8ab31ef87645",
+      "speakers_sha256": "e9827b28b4cccec4d031f14d80152f7443d7a8ed565770cc84eb7823a43a1439"
+    },
+    "sample_07_一致性与相邻引号.txt": {
+      "output_sha256": "3b00e4a24df7e035410ad1637286fc73cde28cebe6cce7e6ec46007c8575c044",
+      "output_chars": 417,
+      "output_lines": 27,
+      "report_sha256": "f60067ff2a7ff3082fa35d53b6b1f171f682447c894769e4d1b59ae40d7aa9c6",
+      "classifications_sha256": "b7ede8877eefa7410e273eb87afd974ab00c8f447b1e75a87e69962e3513ca9f",
+      "speakers_sha256": "0d1d944284a5b86037e09f4e284602780fdec7f6b95b692e8c05b0bffd895c16"
+    },
+    "sample_08_第一人称与长台词.txt": {
+      "output_sha256": "c947faa640ece994e6b9577135e1861721907b37183a51118c2f7df2819984f5",
+      "output_chars": 603,
+      "output_lines": 30,
+      "report_sha256": "af6ab2af18f1f1b56a57a31fe65d61eb5dfacbfbf8b453375ba84434d5493b85",
+      "classifications_sha256": "a0a3258e934ed02842dedbee44c03affc0a6c02852ba7891b55eef85b4f2c6b6",
+      "speakers_sha256": "0a7edf8f37852917a09bb810db513d1abf96524872184b7f397f626efad5ba28"
+    },
+    "sample_09_硬折行.txt": {
+      "output_sha256": "3714c6c243c4aa29f4a33c07e0e08cc7678c2b4b1db23b9aa9ce48721b900f14",
+      "output_chars": 413,
+      "output_lines": 19,
+      "report_sha256": "a8b2ac43611f2c1c4b6ca2a07f35860ec849435bc11ec0da1bd71f859db7798c",
+      "classifications_sha256": "f3cac91a0b7dd7c90990a1f51ba02295d677e5c0a9d1716b4897898e3e5c1abb",
+      "speakers_sha256": "04e7afe545e580c11d6636b84d40f830764d2595a0daac09c195cc10db965fb9"
+    },
+    "sample_10_逐行短句与空白行.txt": {
+      "output_sha256": "bbd13320f566870d69da9d9fdab3c5b0163f7f58bf4657c56af5a239c8a245f8",
+      "output_chars": 420,
+      "output_lines": 59,
+      "report_sha256": "42eeec5a771eb8a6334d56e31e2d820e5371b2321b300c2ae01a15b9aa1189b4",
+      "classifications_sha256": "6da983984a68021431d84a36beecfa4a7c74884af82523743adeba292edb756a",
+      "speakers_sha256": "0b30ff75f52bce4557952bbe9f916041f719db39392295996b04ff57552ffe8e"
+    },
+    "sample_11_错配引号.txt": {
+      "output_sha256": "53b9a7064ab4a6219649b0863715cac690b852cad12c3b6ef50f77452e177198",
+      "output_chars": 354,
+      "output_lines": 22,
+      "report_sha256": "c06a105c298fa05555be5fc8bafc3917b368fd7698cfff05b51e43825603044b",
+      "classifications_sha256": "1bdc616bcc43ec7c1fd275ccc8c17566172c7528f2d56bf145ec3b6c7fd2efb6",
+      "speakers_sha256": "fed0aa10466de42ebbbab1812a4a509f74ee04288021b054dc3130e0550c9fc6"
+    },
+    "sample_12_漏写闭引号.txt": {
+      "output_sha256": "a0f6673a0ff1dfe32a2c87c80f659bd47e9f9e162c151b8cf26faf40b9a1e83e",
+      "output_chars": 291,
+      "output_lines": 18,
+      "report_sha256": "7b25686cd29e070c7aa70efe14cc4ce49166d79715dc88e437aa33be307a2e8b",
+      "classifications_sha256": "fa90075dc8e133a3a86bef58350ff4751561db4bda4d1279e9072fcda23ff2c3",
+      "speakers_sha256": "b42c49a8fea574c00324758b679f3bd6dc6c94f72dde4f76c7126d8a1d98b0b9"
+    },
+    "sample_13_引号方向反了.txt": {
+      "output_sha256": "f27693bb4087978946296c26479dc63b1e703d83262368b9368a439c6a529af9",
+      "output_chars": 290,
+      "output_lines": 16,
+      "report_sha256": "912702a587e398d24efb990194597440291d3e44db8a7411d8ca86d3b92e79a2",
+      "classifications_sha256": "6254b6553b9c2a1bb41016c80e1ef01e10609d70cbcdf203fd597ac205cadf65",
+      "speakers_sha256": "48ef20e9060ad7d39f82156ba882ec7cec008befc4e00e44d7bc05ee42610177"
+    },
+    "sample_14_半边全角半边半角.txt": {
+      "output_sha256": "07a519fe39b41fdd7be6e4f610ef15e45b2e54be3c70381c7ab2ece5aa3c5ae6",
+      "output_chars": 317,
+      "output_lines": 20,
+      "report_sha256": "44f461f4eee0fd032d8c0b66c780dbe51519f8d60a6c95a04415f38529091c37",
+      "classifications_sha256": "2a7dc8eb21c2c15a6d1fd903598f9bb557d97499f716ac404a722e01f7d5e84a",
+      "speakers_sha256": "57722f0c9926c9a3e3bfaf320ab7e12413d7c11a82012dfa03b5bd706458ea5a"
+    },
+    "sample_15_硬折行折断引号与CRLF.txt": {
+      "output_sha256": "3aebe93f1ba6b4cb185a2065dd1b29b6f37b1d5e235aec3848dd528b1873cb5c",
+      "output_chars": 340,
+      "output_lines": 22,
+      "report_sha256": "789fd02c3fee13983c117b8de494193049d95dcfaf7ccfd5401e9a93675f7184",
+      "classifications_sha256": "2fa2ea5adfeb0bc961e284b15b3c4374bc379d875c9e2b25c94fecf1497c4343",
+      "speakers_sha256": "7e7d79d2f0571bda0313b4ccafb0638681182aaac66e4efb3db813531f62905a"
+    },
+    "sample_16_多余引号与空引号.txt": {
+      "output_sha256": "deb6cf8958bc355b4c7aa4cae016d37934d37c871dfb189b76c04d90ad0a1629",
+      "output_chars": 359,
+      "output_lines": 20,
+      "report_sha256": "fb2a56d70b1cd0ae86b26c150725403d9114e13e25e329418c6e67158397ccd7",
+      "classifications_sha256": "0ed7866a2720b9b26cda3bd3b4bbd12bbe6b06e55f65d794ab3ebfb414532239",
+      "speakers_sha256": "c06eab558a39af218232642de630ca900bbe6a195b34e50a42b29f4cfa637876"
+    },
+    "syn_01_standard_corner.txt": {
+      "output_sha256": "7c185d728298d8bc63690d15f18a4bb8431fe842580a0d13d9aa20fd74eedda7",
+      "output_chars": 1200,
+      "output_lines": 73,
+      "report_sha256": "7573d2f2f50cb021b5f2c3402f91d95a6123495172ca826878b3b3d34e58d7f9",
+      "classifications_sha256": "250bdebb8ffd23d7c4ca8d9785b233696fbfb1e69793b3021bdb2ee95363d2fc",
+      "speakers_sha256": "cb38936761cba017e2c4febc42f498e45c07d98aac7ca4453e4cdc3a5058a9b9"
+    },
+    "syn_02_curly_quotes_punctuation.txt": {
+      "output_sha256": "19596e33da75f0fbc65846473585b5cf4da38456094a0a4719adec48564d0e61",
+      "output_chars": 1190,
+      "output_lines": 73,
+      "report_sha256": "707fc34ddb7729edf6ea0933fc907bd876b455eb8f4fc088e1980a91c1cc2167",
+      "classifications_sha256": "9a2a4c15af6eecf9dd13f307c34bbd422314f469345fe57165e98f8e72863e57",
+      "speakers_sha256": "7099bbde72d748d10c60cad82f2fe7e1c58390df7da6b25bf9ac543c815ae99f"
+    },
+    "syn_03_softwrap_35.txt": {
+      "output_sha256": "95e3124c8eed85522684f9b0161e191b2123b54546fc1658fd8a4c21e0e42a79",
+      "output_chars": 1048,
+      "output_lines": 57,
+      "report_sha256": "07b7b2318663f39762cc573ffe7fb18bee3fca52c807f275074f4aad62a5b708",
+      "classifications_sha256": "cdf69077a68ba7a4927285198c580e109c9cb784d61b6c332a23a6f82cf8b657",
+      "speakers_sha256": "41b202bef2ec1a67219d422dfe379be002ac0aa4b7c5f17bc35ab393af701bac"
+    },
+    "syn_04_pronoun_and_special_quotes.txt": {
+      "output_sha256": "9d791dab0e8a5e5fe4334504ccd5e472b5777a15b33cc890a64fd46ff62db845",
+      "output_chars": 1244,
+      "output_lines": 69,
+      "report_sha256": "08e0e4fe1b9dd20f671a2b7dc63e4becd07bfb35a4a290764a262c1b55e60d33",
+      "classifications_sha256": "335742c7b4044d1cd90f3abd74e777c8547c602a5b03900b7765391b7acb27e5",
+      "speakers_sha256": "6c16f31300ab1329e012b659a2246d7d28a577632f21097cb8167dd450cffdbb"
+    },
+    "syn_05_colon_and_implied.txt": {
+      "output_sha256": "74b6969aa7b1735942f7694591653b8e28a8be5d83d896fe17872bdc10712919",
+      "output_chars": 1290,
+      "output_lines": 87,
+      "report_sha256": "ffdb2e52cada6570cbd24c9ce9ddd03373a84b594f5d198e91518f4349261282",
+      "classifications_sha256": "ca76d9caaf42da8bd78df6653c0d75c57009b82320ca13c3a40522c9eb0a8aa3",
+      "speakers_sha256": "ece6a97ce00f123c6949ecae480fc55bb6bace6882982f450a7f51aee89a12d1"
+    },
+    "syn_06_bug_quote_format.txt": {
+      "output_sha256": "67b29a6412a4271f06174c47b3369998a9531becc1b892ec8847a3d64de7f4ce",
+      "output_chars": 1166,
+      "output_lines": 70,
+      "report_sha256": "ebcbd4185ee430c4777290a8fa2c188bd06da0b26b17062619f5012c8e0d74e8",
+      "classifications_sha256": "c3a9f5fa577cc5fdf3477b27a142428f3fe6752d2bca609b68ebd256d50844a9",
+      "speakers_sha256": "9dd2042611de9bf9d15109746073f54663ac6f6a668a421449a060390d9daab2"
+    },
+    "syn_07_bug_speaker_heuristics.txt": {
+      "output_sha256": "8f5ece48a6857929390a1a84cf9954df2e8b901ef07e0053e99f6566a5cf2901",
+      "output_chars": 1501,
+      "output_lines": 103,
+      "report_sha256": "5fe154487d8ab9ffe3634cf8c24e7d5687327d6bbac54bb46e84b2e0cc642c4f",
+      "classifications_sha256": "85ed85f8f36992145ee8f59728726e51b8e66000691dfd13937b161fe36c491b",
+      "speakers_sha256": "08919baae008d25d8466ab04d9ded349416d2672bdd35f4b501f9763fb3bcd53"
+    },
+    "syn_08_bug_softwrap_crlf.txt": {
+      "output_sha256": "13bfe85ca8630f3baa24679d5d1523f4ab1deeb0d0b4396547ac42ca7bb72e69",
+      "output_chars": 1140,
+      "output_lines": 69,
+      "report_sha256": "2cf0f8fdc579c2202bd9ea6ec9d9480361292a7e8da9c31f88eba291a0e34755",
+      "classifications_sha256": "7d79ff9f3a028c7c42eac7561da4742235f1db68b4d88bbb94dded0b83abafd3",
+      "speakers_sha256": "1439755048a368d89f4cfcc127f2146e46956c00de16e7d247eba89b91d6239a"
+    },
+    "syn_09_gb18030_crlf.txt": {
+      "output_sha256": "7c185d728298d8bc63690d15f18a4bb8431fe842580a0d13d9aa20fd74eedda7",
+      "output_chars": 1200,
+      "output_lines": 73,
+      "report_sha256": "f59daa6c5a8833d275691f5fc663f853e4b3dcf93b7cf6521f8e8c73048419fa",
+      "classifications_sha256": "a25d14f9b6241c84c68dcdc362ee35b88cdce767115a9d7e4e4e4ef097625b04",
+      "speakers_sha256": "9fa021d7c51023ed46e5b994afc15afa868d4179b91e041273a16cf48c19a47b"
+    },
+    "syn_10_utf16le_bom.txt": {
+      "output_sha256": "7c185d728298d8bc63690d15f18a4bb8431fe842580a0d13d9aa20fd74eedda7",
+      "output_chars": 1200,
+      "output_lines": 73,
+      "report_sha256": "f59daa6c5a8833d275691f5fc663f853e4b3dcf93b7cf6521f8e8c73048419fa",
+      "classifications_sha256": "a25d14f9b6241c84c68dcdc362ee35b88cdce767115a9d7e4e4e4ef097625b04",
+      "speakers_sha256": "9fa021d7c51023ed46e5b994afc15afa868d4179b91e041273a16cf48c19a47b"
+    }
+  }
+}
