@@ -103,20 +103,22 @@ class AdvancedModePage(ttk.Frame):
             justify="left",
         ).grid(row=1, column=0, sticky="w", pady=(2, 0))
 
-        paned = ttk.PanedWindow(self, orient="vertical")
+        # 使用经典 PanedWindow 并关闭 opaqueresize：拖动分割线时只画预览线，
+        # 松开鼠标后才重新布局子控件，避免每次鼠标移动都重排文本与规则列表。
+        paned = self._make_paned(self, orient="vertical")
         paned.grid(row=2, column=0, sticky="nsew")
 
-        upper = ttk.PanedWindow(paned, orient="horizontal")
-        paned.add(upper, weight=3)
+        upper = self._make_paned(paned, orient="horizontal")
+        paned.add(upper, stretch="always", minsize=160, height=390)
 
         left = ttk.LabelFrame(upper, text="格式体检 / 推荐 / 冲突提示", padding=6)
-        upper.add(left, weight=1)
+        upper.add(left, stretch="always", minsize=260, width=690)
         left.columnconfigure(0, weight=1)
         left.rowconfigure(0, weight=1)
 
         self.analysis_box = scrolledtext.ScrolledText(
             left,
-            wrap="word",
+            wrap="char",
             height=14,
             state="disabled",
             font=("Microsoft YaHei UI", 10),
@@ -128,7 +130,7 @@ class AdvancedModePage(ttk.Frame):
         right = ttk.LabelFrame(
             upper, text="规则链（本次草稿，初始按默认情况勾选）", padding=6
         )
-        upper.add(right, weight=1)
+        upper.add(right, stretch="always", minsize=280, width=430)
         right.columnconfigure(0, weight=1)
         right.rowconfigure(0, weight=1)
         self.rules_scroll = ScrollableFrame(right)
@@ -145,7 +147,7 @@ class AdvancedModePage(ttk.Frame):
         self._rebuild_strategy_rows()
 
         lower = ttk.LabelFrame(paned, text="按当前方案运行与结果", padding=6)
-        paned.add(lower, weight=2)
+        paned.add(lower, stretch="always", minsize=140, height=270)
         lower.columnconfigure(0, weight=1)
         lower.rowconfigure(1, weight=1)
 
@@ -169,7 +171,7 @@ class AdvancedModePage(ttk.Frame):
 
         self.output = scrolledtext.ScrolledText(
             lower,
-            wrap="word",
+            wrap="char",
             height=10,
             state="disabled",
             font=("Microsoft YaHei UI", 10),
@@ -180,6 +182,18 @@ class AdvancedModePage(ttk.Frame):
         self._refresh_draft_state()
         if state is not None:
             state.subscribe(self._on_novel_changed)
+
+    @staticmethod
+    def _make_paned(parent: tk.Misc, *, orient: str) -> tk.PanedWindow:
+        return tk.PanedWindow(
+            parent,
+            orient=orient,
+            opaqueresize=False,
+            bd=0,
+            sashwidth=5,
+            sashrelief="raised",
+            showhandle=False,
+        )
 
     def _on_path_var_changed(self, *_args: object) -> None:
         if hasattr(self, "run_button"):

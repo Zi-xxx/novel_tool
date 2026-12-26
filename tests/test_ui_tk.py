@@ -379,6 +379,16 @@ class TkPageTests(unittest.TestCase):
                 self.assertEqual(len(page._strategies), 4)
                 self.assertEqual(len(page._strategy_rows), 4)
                 self.assertTrue(all(not item.enabled for item in page._strategies))
+                self.assertEqual(page.analysis_box.cget("wrap"), "char")
+                self.assertEqual(page.output.cget("wrap"), "char")
+                panes = [
+                    widget
+                    for widget in page.winfo_children()
+                    if isinstance(widget, (ttk.PanedWindow, tk.PanedWindow))
+                ]
+                self.assertTrue(panes)
+                self.assertIsInstance(panes[0], tk.PanedWindow)
+                self.assertEqual(str(panes[0].cget("opaqueresize")), "0")
                 self.assertEqual(
                     [item.title for item in page._items],
                     [
@@ -610,6 +620,51 @@ class TkPageTests(unittest.TestCase):
                 page.destroy()
             finally:
                 page_module.rules_config_path = old_path
+
+    def test_scrollable_frame_coalesces_size_updates(self) -> None:
+        from types import SimpleNamespace
+
+        from ui.widgets import ScrollableFrame
+
+        frame = ScrollableFrame(self.root)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame.inner, text="行" * 120).pack()
+        self.root.geometry("420x260")
+        self.root.update()
+        self.root.update_idletasks()
+        self.assertIsNone(frame._width_job)
+        self.assertIsNone(frame._scrollregion_job)
+        bbox = frame.canvas.bbox("all")
+        self.assertIsNotNone(bbox)
+        self.assertEqual(
+            str(frame.canvas.cget("scrollregion")),
+            " ".join(str(part) for part in bbox),
+        )
+
+        # 连续多次宽度变化只保留最后一次，并且合并到空闲回调里应用。
+        frame._on_canvas_configure(SimpleNamespace(width=333))
+        first_job = frame._width_job
+        self.assertIsNotNone(first_job)
+        frame._on_canvas_configure(SimpleNamespace(width=356))
+        self.assertEqual(frame._width_job, first_job)
+        self.assertEqual(frame._pending_width, 356)
+        self.root.update_idletasks()
+        self.assertIsNone(frame._width_job)
+        self.assertEqual(
+            float(frame.canvas.itemcget(frame._window, "width")), 356.0
+        )
+
+        # 宽度没变时不重复触发 itemconfigure；滚动区域也合并刷新。
+        frame._on_canvas_configure(SimpleNamespace(width=356))
+        self.assertIsNone(frame._width_job)
+        frame._on_inner_configure(SimpleNamespace())
+        scroll_job = frame._scrollregion_job
+        self.assertIsNotNone(scroll_job)
+        frame._on_inner_configure(SimpleNamespace())
+        self.assertEqual(frame._scrollregion_job, scroll_job)
+        self.root.update_idletasks()
+        self.assertIsNone(frame._scrollregion_job)
+        frame.destroy()
 
     def test_kv_and_yaml_text_editor_types(self) -> None:
         import ui.pages.wordlist_editor as page_module
