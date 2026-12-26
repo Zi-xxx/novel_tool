@@ -9,14 +9,13 @@ from tkinter import ttk
 class SplitPane(ttk.Frame):
     """两栏可拖动分割容器，替代 Tk 自带的 PanedWindow。
 
-    拖动时只移动一条覆盖在内容上方的细预览线，两栏内容保持原尺寸不变；
-    松开鼠标后才一次性重新排布。预览线是真实的子控件，不依赖系统代理线，
-    在 Windows 上不会留下残影，也不会边拖边重排里面的文本和列表。
+    拖动时两栏内容保持原尺寸不变、也不移动任何覆盖在内容上方的预览控件，
+    只高亮分割条；松开鼠标后才一次性重新排布。这样既不会边拖边重排内容，
+    也不会在 Windows 上因覆盖层或系统代理线擦除不干净而留下拖动残影。
     """
 
     _SASH_BG = "#c9c9c9"
     _SASH_ACTIVE_BG = "#7aa7e8"
-    _PREVIEW_BG = "#2f6fdb"
 
     def __init__(
         self,
@@ -44,7 +43,6 @@ class SplitPane(ttk.Frame):
         self._dragging = False
         self._drag_offset = 0
         self._drag_pos: int | None = None
-        self._preview: tk.Frame | None = None
 
         cursor = "sb_h_double_arrow" if orient == "horizontal" else "sb_v_double_arrow"
         self.sash = tk.Frame(
@@ -106,8 +104,6 @@ class SplitPane(ttk.Frame):
 
     def _on_configure(self, _event: tk.Event | None = None) -> None:
         if self._dragging:
-            if self._drag_pos is not None:
-                self._update_preview(self._drag_pos)
             return
         try:
             self._layout()
@@ -168,29 +164,21 @@ class SplitPane(ttk.Frame):
         total = max(0, self._axis_length() - self.sash_width)
         self._dragging = True
         self.sash.configure(background=self._SASH_ACTIVE_BG)
-        if self._preview is None:
-            self._preview = tk.Frame(
-                self,
-                background=self._PREVIEW_BG,
-                borderwidth=0,
-                highlightthickness=0,
-            )
         start = self._last_split if self._last_split is not None else round(
             total * self._ratio
         )
         start = self._clamp(total, start)
         self._drag_offset = self._pointer_axis(event) - start
         self._drag_pos = start
-        self._update_preview(start)
         return "break"
 
     def _on_drag_motion(self, event: tk.Event) -> str:
         if not self._dragging:
             return "break"
         total = max(0, self._axis_length() - self.sash_width)
-        pos = self._clamp(total, self._pointer_axis(event) - self._drag_offset)
-        self._drag_pos = pos
-        self._update_preview(pos)
+        self._drag_pos = self._clamp(
+            total, self._pointer_axis(event) - self._drag_offset
+        )
         return "break"
 
     def _on_drag_end(self, _event: tk.Event) -> str:
@@ -198,39 +186,17 @@ class SplitPane(ttk.Frame):
             return "break"
         self._dragging = False
         self.sash.configure(background=self._SASH_BG)
-        if self._preview is not None:
-            self._preview.place_forget()
         if self._drag_pos is not None:
             total = max(0, self._axis_length() - self.sash_width)
-            if total > 0:
-                self._ratio = self._clamp(total, self._drag_pos) / total
+            new_split = self._clamp(total, self._drag_pos)
             self._drag_pos = None
-        try:
-            self._layout()
-        except tk.TclError:
-            pass
+            if total > 0 and new_split != self._last_split:
+                self._ratio = new_split / total
+                try:
+                    self._layout()
+                except tk.TclError:
+                    pass
         return "break"
-
-    def _update_preview(self, pos: int) -> None:
-        preview = self._preview
-        if preview is None:
-            return
-        width = self.winfo_width()
-        height = self.winfo_height()
-        if width <= 1 or height <= 1:
-            return
-        try:
-            if self.orient == "horizontal":
-                x = pos + (self.sash_width - 2) // 2
-                x = max(0, min(x, max(0, width - 2)))
-                preview.place(x=x, y=0, width=2, height=height)
-            else:
-                y = pos + (self.sash_width - 2) // 2
-                y = max(0, min(y, max(0, height - 2)))
-                preview.place(x=0, y=y, width=width, height=2)
-            preview.lift()
-        except tk.TclError:
-            pass
 
     def _on_destroy(self, event: tk.Event) -> None:
         if str(event.widget) != str(self):

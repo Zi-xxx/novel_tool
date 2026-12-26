@@ -664,7 +664,7 @@ class TkPageTests(unittest.TestCase):
         self.assertIsNone(frame._scrollregion_job)
         frame.destroy()
 
-    def test_split_pane_previews_then_applies_on_release(self) -> None:
+    def test_split_pane_applies_on_release_without_moving_overlay(self) -> None:
         from types import SimpleNamespace
 
         from ui.widgets import SplitPane
@@ -696,23 +696,23 @@ class TkPageTests(unittest.TestCase):
             SimpleNamespace(x_root=root_x + left_width + 2, y_root=root_y + 20)
         )
         self.root.update_idletasks()
-        self.assertTrue(split._preview.place_info())
         self.assertEqual(left.winfo_width(), left_width)
+        self.assertFalse(hasattr(split, "_preview"))
+        self.assertEqual(str(split.sash.cget("background")), "#7aa7e8")
 
-        # 拖动过程中只移动预览线，两栏实际宽度保持不变，避免内容反复重排。
+        # 拖动过程中不移动任何覆盖在内容上的控件，两栏实际宽度保持不变。
         split._on_drag_motion(
             SimpleNamespace(x_root=root_x + 400, y_root=root_y + 20)
         )
         self.root.update_idletasks()
         self.assertEqual(left.winfo_width(), left_width)
-        preview_x = int(split._preview.place_info()["x"])
-        self.assertAlmostEqual(preview_x, 399, delta=3)
+        self.assertEqual(right.winfo_width(), right_width)
 
         split._on_drag_end(SimpleNamespace())
         self.root.update_idletasks()
-        self.assertEqual(split._preview.place_info(), {})
         self.assertAlmostEqual(left.winfo_width(), 400 - 3, delta=4)
         self.assertGreaterEqual(right.winfo_width(), 100)
+        self.assertEqual(str(split.sash.cget("background")), "#c9c9c9")
 
         # 拖到超过另一栏最小宽度时会被夹在 min_second 之内。
         split._on_drag_start(
