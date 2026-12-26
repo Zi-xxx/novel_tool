@@ -1,4 +1,4 @@
-"""规则开关：只改写 ``rules.yaml`` 的 ``pipeline`` 条目行，保留其余内容。
+"""旧规则链读写：``rules.yaml`` 的 ``pipeline`` 条目行（界面已改用高级模式草稿）。
 
 禁用的规则不删除，写成 YAML 注释：
 ``  # [disabled] - rules.quote_normalize:QuoteNormalizeRule``

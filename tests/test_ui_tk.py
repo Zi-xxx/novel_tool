@@ -19,8 +19,7 @@ except Exception:  # pragma: no cover - 取决于运行环境
     tk = None  # type: ignore[assignment]
     ttk = None  # type: ignore[assignment]
 
-from ui.services.paths import project_root, rules_config_path
-from ui.services.rules_store import load_pipeline_items
+from ui.services.paths import project_root
 from ui.services.runner import run_pipeline_result
 
 # 运行报告类断言统一使用这篇逐行排版的合成样例（syn_01，UTF-8/LF），
@@ -68,9 +67,9 @@ class TkPageTests(unittest.TestCase):
                 "人名候选",
                 "引号候选",
                 "说话人归并",
-                "规则开关",
                 "特殊格式处理",
-                "运行与报告",
+                "一键处理",
+                "高级模式",
             ],
         )
 
@@ -102,7 +101,8 @@ class TkPageTests(unittest.TestCase):
             notebook.tab(tab, "text"): notebook.nametowidget(tab)
             for tab in notebook.tabs()
         }
-        self.assertEqual(by_title["运行与报告"].path_var.get(), "book_a.txt")
+        self.assertEqual(by_title["一键处理"].path_var.get(), "book_a.txt")
+        self.assertEqual(by_title["高级模式"].path_var.get(), "book_a.txt")
         self.assertEqual(by_title["人名候选"]._file_var.get(), "book_a.txt")
         self.assertEqual(by_title["引号候选"]._file_var.get(), "book_a.txt")
         self.assertEqual(by_title["说话人归并"]._novel_var.get(), "book_a.txt")
@@ -110,7 +110,8 @@ class TkPageTests(unittest.TestCase):
 
         state.set_novel("book_b.txt")
         self.root.update()
-        self.assertEqual(by_title["运行与报告"].path_var.get(), "book_b.txt")
+        self.assertEqual(by_title["一键处理"].path_var.get(), "book_b.txt")
+        self.assertEqual(by_title["高级模式"].path_var.get(), "book_b.txt")
         self.assertEqual(by_title["人名候选"]._file_var.get(), "book_b.txt")
         self.assertEqual(by_title["引号候选"]._file_var.get(), "book_b.txt")
         self.assertEqual(by_title["说话人归并"]._novel_var.get(), "book_b.txt")
@@ -354,139 +355,189 @@ class TkPageTests(unittest.TestCase):
             finally:
                 page_module.editors_config_path = old_path
 
-    def test_rule_switch_toggle_save_and_reload(self) -> None:
-        import ui.pages.rule_switch as page_module
+    def test_advanced_mode_analyze_recommend_conflicts_and_run(self) -> None:
+        import ui.pages.advanced_mode as page_module
+        from ui.services.paths import config_dir
 
         with tempfile.TemporaryDirectory() as raw:
-            rules_path = Path(raw) / "rules.yaml"
-            shutil.copy2(rules_config_path(), rules_path)
+            tmp = Path(raw)
+            cfg_dir = tmp / "config"
+            shutil.copytree(config_dir(), cfg_dir)
+            rules_path = cfg_dir / "rules.yaml"
+            novel = tmp / "sample.txt"
+            novel.write_text(
+                "“你好。”她说。\n: 行首冒号台词\n「好」他说。\n",
+                encoding="utf-8",
+            )
             old_path = page_module.rules_config_path
-            old_write = page_module.rules_write_path
             page_module.rules_config_path = lambda: rules_path
-            page_module.rules_write_path = lambda: rules_path
             try:
-                page = page_module.RuleSwitchPage(self.root)
+                page = page_module.AdvancedModePage(self.root)
                 self.root.update()
-                # 行数与条目跟随 rules.yaml 的 pipeline（含被注释禁用的规则），不写死数字。
-                expected_entries = [
-                    item.entry for item in load_pipeline_items(rules_config_path())
-                ]
+                self.assertEqual(len(page._items), 6)
+                self.assertEqual(len(page._rule_rows), 6)
                 self.assertEqual(
-                    [item.entry for item in page._items], expected_entries
+                    [item.title for item in page._items],
+                    [
+                        "引号标准化",
+                        "省略号标准化",
+                        "引号分类",
+                        "说话人归属",
+                        "说话人归并",
+                        "Yovoice 格式输出",
+                    ],
                 )
-                self.assertEqual(len(page._rows), len(expected_entries))
+                self.assertTrue(all(item.enabled for item in page._items))
+                self.assertTrue(page._rule_checkbuttons[-1].instate(["disabled"]))
+                self.assertTrue(page._rule_vars[-1].get())
+                first_check = page._rule_checkbuttons[0]
+                self.assertIn("引号标准化", first_check.cget("text"))
+                self.assertIn("统一成同一种引号风格", page._items[0].summary)
 
-                index_by_entry = {
-                    entry: index for index, entry in enumerate(expected_entries)
-                }
-                quote_index = index_by_entry[
-                    "rules.quote_normalize:QuoteNormalizeRule"
-                ]
-                ellipsis_index = index_by_entry[
-                    "rules.ellipsis_normalize:EllipsisNormalizeRule"
-                ]
-                row = page._rows[ellipsis_index]
-                check = row.winfo_children()[0]
-                self.assertIn("省略号标准化（ellipsis_normalize）", check.cget("text"))
-                self.assertIn(
-                    "引号标准化（quote_normalize）",
-                    page._rows[quote_index].winfo_children()[0].cget("text"),
-                )
-                self.assertIn(
-                    "Yovoice 格式输出（yovoice_formatter）",
-                    page._rows[-1].winfo_children()[0].cget("text"),
-                )
-                up_button = row.winfo_children()[1]
-                check.invoke()
+                page.path_var.set(str(novel))
+                self.assertTrue(page._analyze())
                 self.root.update()
-                self.assertFalse(page._items[ellipsis_index].enabled)
-                up_button.invoke()
-                self.root.update()
-                moved = ellipsis_index - 1
-                self.assertEqual(
-                    page._items[moved].entry,
-                    "rules.ellipsis_normalize:EllipsisNormalizeRule",
+                box_text = page.analysis_box.get("1.0", "end")
+                self.assertIn("【格式体检】", box_text)
+                self.assertIn("行首冒号台词转引号", box_text)
+                self.assertIn("混合引号风格", box_text)
+                self.assertIn("【文本级判定冲突（保守提示）】", box_text)
+                self.assertTrue(page.analysis_box.tag_ranges("text_conflict"))
+                self.assertIsNotNone(page._diagnosis)
+                self.assertIsNotNone(page._analysis)
+                self.assertGreater(page._analysis.quote_total, 0)
+                self.assertGreater(page._diagnosis.conflicts.conflict_total, 0)
+                self.assertTrue(
+                    any(
+                        hint.tool_id == "colon-dialogue"
+                        for hint in page._analysis.special_hints
+                    )
                 )
-                self.assertFalse(page._items[moved].enabled)
-                self.assertEqual(
-                    page._items[moved + 1].entry,
-                    "rules.quote_normalize:QuoteNormalizeRule",
-                )
-                page._save()
-                self.assertFalse(page._dirty)
 
-                page.destroy()
-                reloaded = page_module.RuleSwitchPage(self.root)
-                self.root.update()
-                self.assertFalse(reloaded._items[moved].enabled)
-                self.assertEqual(
-                    reloaded._items[moved].entry,
-                    "rules.ellipsis_normalize:EllipsisNormalizeRule",
+                # 关闭引号标准化后推荐变为可点击的“采用”，点击后恢复勾选。
+                quote_norm_index = 0
+                page._rule_vars[quote_norm_index].set(False)
+                page._on_toggle_rule(quote_norm_index)
+                self.assertFalse(page._items[quote_norm_index].enabled)
+                adopt_button = next(
+                    button
+                    for button, _adopted in page._recommendation_buttons
+                    if "采用：启用引号标准化" in button.cget("text")
                 )
-                self.assertTrue(reloaded._items[moved + 1].enabled)
-            finally:
-                page_module.rules_config_path = old_path
-                page_module.rules_write_path = old_write
-
-    def test_rule_switch_detail_dialog_shows_doc_config_and_source(self) -> None:
-        import ui.pages.rule_switch as page_module
-
-        with tempfile.TemporaryDirectory() as raw:
-            rules_path = Path(raw) / "rules.yaml"
-            shutil.copy2(rules_config_path(), rules_path)
-            old_path = page_module.rules_config_path
-            old_write = page_module.rules_write_path
-            page_module.rules_config_path = lambda: rules_path
-            page_module.rules_write_path = lambda: rules_path
-            try:
-                page = page_module.RuleSwitchPage(self.root)
+                adopt_button.invoke()
                 self.root.update()
-                rows = page._rows
-                total = len(page._items)
-                quote_index = next(
+                self.assertTrue(page._items[quote_norm_index].enabled)
+                self.assertTrue(page._rule_vars[quote_norm_index].get())
+
+                # 关闭说话人归属触发静态硬冲突，运行按钮被禁用。
+                speaker_index = next(
                     index
                     for index, item in enumerate(page._items)
-                    if item.entry == "rules.quote_classify:QuoteClassifyRule"
+                    if item.entry.endswith("SpeakerAttributionRule")
                 )
-                self.assertGreaterEqual(len(rows[0].winfo_children()), 4)
-                detail_button = rows[0].winfo_children()[3]
+                page._rule_vars[speaker_index].set(False)
+                page._on_toggle_rule(speaker_index)
+                self.root.update()
+                self.assertTrue(page._static_conflicts)
+                self.assertTrue(page.run_button.instate(["disabled"]))
+                self.assertTrue(page.analysis_box.tag_ranges("static_conflict"))
+                self.assertIn(
+                    "YoVoice 故事模式需要「说话人归属」区分角色",
+                    page.analysis_box.get("1.0", "end"),
+                )
+                page._rule_vars[speaker_index].set(True)
+                page._on_toggle_rule(speaker_index)
+                self.root.update()
+                self.assertFalse(page._static_conflicts)
+
+                # 把说话人归属移到引号分类之前触发顺序冲突；移回后恢复。
+                speaker_index = next(
+                    index
+                    for index, item in enumerate(page._items)
+                    if item.entry.endswith("SpeakerAttributionRule")
+                )
+                page._move_rule(speaker_index, -1)
+                self.root.update()
+                self.assertTrue(
+                    any(
+                        conflict.code == "classify_before_attribution"
+                        for conflict in page._static_conflicts
+                    )
+                )
+                self.assertTrue(page.run_button.instate(["disabled"]))
+                page._move_rule(speaker_index - 1, 1)
+                self.root.update()
+                self.assertFalse(page._static_conflicts)
+
+                # 查看说明复用规则详情窗口。
+                detail_button = page._row_widget_groups[0][-1]
                 self.assertEqual(detail_button.cget("text"), "查看说明")
                 detail_button.invoke()
                 self.root.update()
-
                 dialog = page._detail_dialog
                 self.assertIsNotNone(dialog)
                 self.assertIn("引号标准化", dialog.title())
-                self.assertIn(f"第 1 / {total} 条", dialog.meta_var.get())
+                self.assertIn("第 1 / 6 条", dialog.meta_var.get())
                 self.assertIn("当前已启用", dialog.meta_var.get())
-                self.assertEqual(
-                    [dialog.notebook.tab(tab, "text") for tab in dialog.notebook.tabs()],
-                    ["规则说明", "配置内容", "规则源码"],
+                self.assertIn(
+                    "class QuoteNormalizeRule",
+                    dialog.source_widget.get("1.0", "end"),
                 )
-                note = dialog.note_widget.get("1.0", "end")
-                self.assertIn("把成对的引号变体转换为统一风格", note)
-                config_text = dialog.config_widget.get("1.0", "end")
-                self.assertIn("target_style: corner", config_text)
-                source_text = dialog.source_widget.get("1.0", "end")
-                self.assertIn("class QuoteNormalizeRule", source_text)
+                dialog.destroy()
 
-                # 再打开另一条规则会替换旧窗口
-                rows[quote_index].winfo_children()[3].invoke()
-                self.root.update()
-                second = page._detail_dialog
-                self.assertIn("引号分类", second.title())
-                self.assertIn(
-                    f"第 {quote_index + 1} / {total} 条", second.meta_var.get()
-                )
-                self.assertIn(
-                    "speech_verbs -> wordlists/speech_verbs.txt",
-                    second.config_widget.get("1.0", "end"),
-                )
-                second.destroy()
+                # 按当前草稿真实运行并保存输出。
+                page._start_run()
+                deadline = time.time() + 10
+                while page._running and time.time() < deadline:
+                    self.root.update()
+                    time.sleep(0.02)
+                self.assertFalse(page._running)
+                self.assertTrue(page.save_button.instate(["!disabled"]))
+                output = page.output.get("1.0", "end")
+                self.assertIn("运行报告", output)
+                self.assertIn("输出格式   : YoVoice 故事模式", output)
+                self.assertIn("规则链     : 引号标准化 -> 省略号标准化", output)
+
+                with tempfile.TemporaryDirectory() as save_raw:
+                    target = Path(save_raw) / "advanced_out.txt"
+                    with mock.patch.object(
+                        page_module.filedialog,
+                        "asksaveasfilename",
+                        return_value=str(target),
+                    ):
+                        returned = page._save_output()
+                    self.assertEqual(returned, target)
+                    self.assertEqual(
+                        target.read_text(encoding="utf-8"),
+                        page._last_result.output,
+                    )
                 page.destroy()
             finally:
                 page_module.rules_config_path = old_path
-                page_module.rules_write_path = old_write
+
+    def test_advanced_mode_blocks_conflicted_draft(self) -> None:
+        import ui.pages.advanced_mode as page_module
+
+        page = page_module.AdvancedModePage(self.root)
+        self.root.update()
+        page.path_var.set("dummy.txt")
+        speaker_index = next(
+            index
+            for index, item in enumerate(page._items)
+            if item.entry.endswith("SpeakerAttributionRule")
+        )
+        page._move_rule(speaker_index, -1)
+        self.root.update()
+        with (
+            mock.patch.object(page_module.messagebox, "showwarning") as showwarning,
+            mock.patch.object(page_module, "run_advanced_result") as run_mock,
+        ):
+            page._start_run()
+        showwarning.assert_called_once()
+        run_mock.assert_not_called()
+        self.assertFalse(page._running)
+        self.assertIn("静态冲突", page.status_var.get())
+        page.destroy()
 
     def test_kv_and_yaml_text_editor_types(self) -> None:
         import ui.pages.wordlist_editor as page_module
@@ -608,9 +659,16 @@ class TkPageTests(unittest.TestCase):
 
         page = page_module.RunnerPage(self.root)
         self.root.update()
+        self.assertEqual(page_module.TITLE, "一键处理")
+        self.assertEqual(
+            list(page.output_format_combo.cget("values")),
+            ["YoVoice 故事模式"],
+        )
+        self.assertEqual(page.output_format_var.get(), "YoVoice 故事模式")
         self.assertTrue(page.save_button.instate(["disabled"]))
 
-        def slow_pipeline(path: str) -> object:
+        def slow_pipeline(*args: object, **kwargs: object) -> object:
+            path = str(args[0])
             time.sleep(0.15)
             return page_module.PipelineResult(
                 report=f"FAKE REPORT for {path}",
@@ -620,7 +678,7 @@ class TkPageTests(unittest.TestCase):
 
         with mock.patch.object(
             page_module, "run_pipeline_result", side_effect=slow_pipeline
-        ):
+        ) as run_mock:
             page.path_var.set("dummy.txt")
             page._start_run()
             self.assertTrue(page._running)
@@ -634,6 +692,11 @@ class TkPageTests(unittest.TestCase):
             self.assertTrue(page.run_button.instate(["!disabled"]))
             self.assertTrue(page.save_button.instate(["!disabled"]))
             self.assertIn("FAKE REPORT for dummy.txt", page.output.get("1.0", "end"))
+            self.assertEqual(run_mock.call_args.kwargs["output_format_title"], "YoVoice 故事模式")
+            self.assertEqual(
+                run_mock.call_args.kwargs["config_overrides"],
+                {"yovoice_formatter": {"mode": "story"}},
+            )
 
         sample = NORMAL_SAMPLE
         page.path_var.set(str(sample))
@@ -648,6 +711,7 @@ class TkPageTests(unittest.TestCase):
         self.assertIn("dialogue        : 29", output)
         self.assertIn("standalone_line : 2", output)
         self.assertIn("line_start_quote: 12", output)
+        self.assertIn("输出格式   : YoVoice 故事模式", output)
 
         expected = run_pipeline_result(sample)
         with tempfile.TemporaryDirectory() as raw:
@@ -676,7 +740,7 @@ class TkPageTests(unittest.TestCase):
         page = page_module.RunnerPage(self.root)
         self.root.update()
 
-        def boom(path: str) -> object:
+        def boom(*args: object, **kwargs: object) -> object:
             raise ValueError("bad input")
 
         with mock.patch.object(page_module, "run_pipeline_result", side_effect=boom):

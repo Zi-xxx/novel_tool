@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import pprint
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from core.io import read_text
 from core.pipeline import Pipeline
@@ -33,15 +35,24 @@ def _inline(text: object) -> str:
 def run_pipeline_result(
     input_path: str | Path,
     config_path: str | Path | None = None,
+    *,
+    rule_entries: Sequence[str] | None = None,
+    config_overrides: Mapping[str, Mapping[str, Any]] | None = None,
+    output_format_title: str | None = None,
 ) -> PipelineResult:
     """用最新配置运行一次管线，返回报告与最终输出文本。
 
     每次调用都从磁盘重新读取 rules.yaml 与词表，因此在其它页签保存后
-    直接再运行即可生效，无需重启程序。
+    直接再运行即可生效，无需重启程序。``rule_entries`` / ``config_overrides``
+    仅作用于本次运行，不会写回磁盘。
     """
     config = Path(config_path) if config_path is not None else rules_config_path()
     source = Path(input_path)
-    pipeline = Pipeline.from_config(config)
+    pipeline = Pipeline.from_config(
+        config,
+        rule_entries=rule_entries,
+        config_overrides=config_overrides,
+    )
     text, input_encoding = read_text(source)
     output = pipeline.run(text)
     context = pipeline.context
@@ -72,17 +83,23 @@ def run_pipeline_result(
         f"输入字符数 : {len(text)}",
         f"输出字符数 : {len(output)}",
         f"规则配置   : {config}",
-        f"规则链     : {chain}",
-        "",
-        "分类计数",
-        "-" * 60,
-        f"total           : {len(records)}",
-        f"dialogue        : {counts.get('dialogue', 0)}",
-        f"special         : {counts.get('special', 0)}",
-        f"unknown         : {counts.get('unknown', 0)}",
-        f"standalone_line : {rule_hits['standalone_line']}",
-        f"line_start_quote: {rule_hits['line_start_quote']}",
     ]
+    if output_format_title:
+        lines.append(f"输出格式   : {output_format_title}")
+    lines.extend(
+        [
+            f"规则链     : {chain}",
+            "",
+            "分类计数",
+            "-" * 60,
+            f"total           : {len(records)}",
+            f"dialogue        : {counts.get('dialogue', 0)}",
+            f"special         : {counts.get('special', 0)}",
+            f"unknown         : {counts.get('unknown', 0)}",
+            f"standalone_line : {rule_hits['standalone_line']}",
+            f"line_start_quote: {rule_hits['line_start_quote']}",
+        ]
+    )
     for label in sorted(k for k in counts if k not in ("dialogue", "special", "unknown")):
         lines.append(f"{label:<16}: {counts[label]}")
     if not records:
@@ -212,6 +229,16 @@ def run_pipeline_result(
 def run_pipeline(
     input_path: str | Path,
     config_path: str | Path | None = None,
+    *,
+    rule_entries: Sequence[str] | None = None,
+    config_overrides: Mapping[str, Mapping[str, Any]] | None = None,
+    output_format_title: str | None = None,
 ) -> str:
     """兼容旧调用：只返回可读报告字符串。"""
-    return run_pipeline_result(input_path, config_path).report
+    return run_pipeline_result(
+        input_path,
+        config_path,
+        rule_entries=rule_entries,
+        config_overrides=config_overrides,
+        output_format_title=output_format_title,
+    ).report

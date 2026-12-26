@@ -30,7 +30,7 @@ class SpecialFormatPage(ttk.Frame):
     """主流程之前的手动预处理工具箱。
 
     主流程不检测特殊格式；用户发现输出异常后，在这里选一个小工具预览并转换，
-    转换结果另存为新文件并自动设为当前小说，供「运行与报告」直接使用。
+    转换结果另存为新文件并自动设为当前小说，供「一键处理」直接使用。
     """
 
     def __init__(self, parent: tk.Misc, state: AppState | None = None) -> None:
@@ -60,7 +60,7 @@ class SpecialFormatPage(ttk.Frame):
             self,
             text=(
                 "这里专门处理少见的特殊排版格式：每个小工具只解决一种格式。"
-                "转换只改表示形式，不推断说话人；转换后请到「运行与报告」重新运行主流程。"
+                "转换只改表示形式，不推断说话人；转换后请到「一键处理」重新运行主流程。"
             ),
             foreground="#555555",
             wraplength=860,
@@ -317,7 +317,7 @@ class SpecialFormatPage(ttk.Frame):
         messagebox.showinfo(
             "转换完成",
             f"{result.conversion.summary}\n已保存到：\n{target}\n\n"
-            "转换结果已设为当前小说，可直接切到「运行与报告」运行。",
+            "转换结果已设为当前小说，可直接切到「一键处理」运行。",
             parent=self,
         )
         return target

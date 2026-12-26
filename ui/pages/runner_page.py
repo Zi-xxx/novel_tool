@@ -1,4 +1,4 @@
-"""运行与报告页：只调用 ``run_pipeline_result(input_path)``，不访问 Pipeline 内部。"""
+"""一键处理页：用内置预设运行，只调用 ``run_pipeline_result``，不访问 Pipeline 内部。"""
 
 from __future__ import annotations
 
@@ -11,10 +11,16 @@ from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 from core.io import write_text
 from ui.services.app_state import AppState
+from ui.services.output_formats import (
+    OutputFormat,
+    find_output_format_by_title,
+    get_default_output_format,
+    output_format_titles,
+)
 from ui.services.paths import project_root
 from ui.services.runner import PipelineResult, run_pipeline_result
 
-TITLE = "运行与报告"
+TITLE = "一键处理"
 
 
 class RunnerPage(ttk.Frame):
@@ -38,6 +44,27 @@ class RunnerPage(ttk.Frame):
         self.browse_button = ttk.Button(top, text="选择文件…", command=self._browse)
         self.browse_button.grid(row=0, column=2)
 
+        ttk.Label(top, text="输出格式：").grid(
+            row=1, column=0, sticky="w", pady=(8, 0)
+        )
+        default_format = get_default_output_format()
+        self.output_format_var = tk.StringVar(value=default_format.title)
+        self.output_format_combo = ttk.Combobox(
+            top,
+            textvariable=self.output_format_var,
+            values=output_format_titles(),
+            state="readonly",
+            width=24,
+        )
+        self.output_format_combo.grid(row=1, column=1, sticky="w", padx=(4, 6), pady=(8, 0))
+        self.output_format_desc_var = tk.StringVar(value=default_format.description)
+        ttk.Label(
+            top,
+            textvariable=self.output_format_desc_var,
+            foreground="#555555",
+        ).grid(row=1, column=2, sticky="w", pady=(8, 0))
+        self.output_format_combo.bind("<<ComboboxSelected>>", self._on_format_selected)
+
         bar = ttk.Frame(self)
         bar.grid(row=1, column=0, sticky="ew", pady=(8, 6))
         bar.columnconfigure(2, weight=1)
@@ -48,7 +75,7 @@ class RunnerPage(ttk.Frame):
         )
         self.save_button.grid(row=0, column=1, padx=(6, 0))
         self.status_var = tk.StringVar(
-            value="选择输入文件后点击运行；每次运行都会重新加载 config/rules.yaml 与词表；运行完成后可另存输出"
+            value="一键处理使用内置规则预设；每次运行重新加载配置参数与词表，完成后可另存输出"
         )
         ttk.Label(bar, textvariable=self.status_var, foreground="#555555").grid(
             row=0, column=2, sticky="w", padx=(8, 0)
@@ -67,6 +94,16 @@ class RunnerPage(ttk.Frame):
 
     def _on_novel_changed(self, path: str) -> None:
         self.path_var.set(path)
+
+    def _on_format_selected(self, _event: object = None) -> None:
+        fmt = self._selected_output_format()
+        self.output_format_desc_var.set(fmt.description)
+
+    def _selected_output_format(self) -> OutputFormat:
+        return (
+            find_output_format_by_title(self.output_format_var.get())
+            or get_default_output_format()
+        )
 
     def _browse(self) -> None:
         initial = project_root() / "test_samples"
@@ -89,6 +126,9 @@ class RunnerPage(ttk.Frame):
         state = ["disabled"] if running else ["!disabled"]
         self.run_button.state(state)
         self.browse_button.state(state)
+        self.output_format_combo.configure(
+            state="disabled" if running else "readonly"
+        )
         if running:
             self.save_button.state(["disabled"])
 
@@ -107,23 +147,34 @@ class RunnerPage(ttk.Frame):
             return
         self._last_result = None
         self.save_button.state(["disabled"])
+        output_format = self._selected_output_format()
         self._set_running(True)
-        self.status_var.set("运行中，请稍候…")
+        self.status_var.set(f"使用「{output_format.title}」预设运行中，请稍候…")
         self._set_output("运行中…\n")
 
         work_queue: queue.Queue[tuple[str, object]] = queue.Queue()
         self._queue = work_queue
         worker = threading.Thread(
-            target=self._worker, args=(input_path, work_queue), daemon=True
+            target=self._worker,
+            args=(input_path, output_format, work_queue),
+            daemon=True,
         )
         worker.start()
         self.after(50, self._poll, work_queue)
 
     def _worker(
-        self, input_path: str, work_queue: queue.Queue[tuple[str, object]]
+        self,
+        input_path: str,
+        output_format: OutputFormat,
+        work_queue: queue.Queue[tuple[str, object]],
     ) -> None:
         try:
-            result = run_pipeline_result(input_path)
+            result = run_pipeline_result(
+                input_path,
+                rule_entries=output_format.rule_entries,
+                config_overrides=output_format.config_overrides,
+                output_format_title=output_format.title,
+            )
         except Exception as exc:
             detail = traceback.format_exc()
             work_queue.put(
