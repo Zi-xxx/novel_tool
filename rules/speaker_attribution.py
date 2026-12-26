@@ -1,7 +1,8 @@
 """说话人归属规则：消费 ``ctx.classifications`` 中的对话，产出 ``ctx.speakers``。
 
-只做“显式人名 / 代词占位 / 叙述主语”的确定性归属，不做角色交替推断；
-不修改 ``ctx.classifications``，也不改写文本。
+保守证据链只做“显式人名 / 代词占位 / 叙述主语”的确定性归属，不做角色交替推断；
+可选的四条细化策略默认全部关闭，开启后也只接管保守链落到 ``fallback`` 的对白，
+不推翻已有明确证据结论，不修改 ``ctx.classifications``，也不改写文本。
 
 证据提取按来源拆在 ``rules.speaker_evidence`` 子包里（纯函数、无状态）；
 本模块只负责选项解析、按类 docstring 的优先级顺序调用各证据并组装报告。
@@ -16,6 +17,15 @@ from core.rule_base import Context, Rule
 from core.text.defaults import DEFAULT_PRONOUNS
 from core.text.speech_utils import resolve_exclusions, speech_forms
 from core.text.wordlist_ref import resolve_wordlist
+from rules.speaker_evidence.aggressive import (
+    SPEAKER_STRATEGY_KEYS,
+    _apply_inherit_previous_speaker,
+    _apply_turn_alternation,
+    _from_narrative_persistence,
+    _from_post_quote_tag_paragraph,
+    strategy_flags,
+    strategy_matched_rule,
+)
 from rules.speaker_evidence.colon import _colon_guide, _from_colon_implied
 from rules.speaker_evidence.comma import _from_comma_clause
 from rules.speaker_evidence.names import _name_overlap_warnings, _subject_from_start
@@ -72,6 +82,16 @@ class SpeakerAttributionRule(Rule):
       mask_quote_interiors: 归属前把所有引号片段内部打码（保留定界符与偏移），
                        不从任何引号内部取人名/代词/言语动词，默认 true。
       fallback_limit: 报告中保留多少条 ``[未知]`` 示例，默认 10。
+      以下细化策略默认全部关闭，仅在高级模式中按需开启，且都只接管保守
+      证据链落到 ``fallback`` 的对白（不推翻已有明确证据结论）：
+      post_quote_tag_rejoin: 空行后紧邻纯言语标签段（如 ``「走吧。」\\n\\n许嘉怡低声道。``）
+                       时回接该段主语。
+      narrative_subject_persistence: 紧邻引号的叙述句没有人物主语时，沿用同段
+                       更早 1~2 个完整叙述句的主语。
+      turn_alternation_dialogue: 同一空行块恰有两名明确参与者时，对独立成段
+                       且无归属的对白按已知说话人轮换补全。
+      inherit_previous_speaker: 高风险实验策略，所有剩余 ``fallback`` 沿用
+                       最近一个已知说话人。
 
     归属优先级（下文“上下文”均指打码后的叙述文本；单换行不视为段落边界）：
       1. 上下文内离引号最近的未被排除言语动词，取该分句中最早出现的人物名
@@ -121,7 +141,8 @@ class SpeakerAttributionRule(Rule):
     ``total_dialogue``、``by_rule``（各 matched_rule 命中条数）、``speaker_counts``
     （各 speaker 出现次数）、``fallback_items``（最多 ``fallback_limit`` 条
     ``[未知]`` 的上下文示例）与 ``name_overlap_warnings``（最多 20 条人名词表
-    匹配区间重叠告警，仅提示歧义、不改变归属排序）。
+    匹配区间重叠告警，仅提示歧义、不改变归属排序）；只有开启至少一条细化
+    策略时才额外写入 ``enabled_strategies`` 与 ``by_strategy``。
     """
 
     name = "speaker_attribution"
@@ -137,6 +158,7 @@ class SpeakerAttributionRule(Rule):
         paragraph_clipping = self._paragraph_boundary_clipping(options)
         mask_quotes = self._mask_quote_interiors(options)
         fallback_limit = self._fallback_limit(options)
+        flags = strategy_flags(options)
         forms = speech_forms(
             resolve_wordlist(
                 options, "speech_verbs", ctx, owner="config.speaker_attribution"
@@ -160,6 +182,8 @@ class SpeakerAttributionRule(Rule):
         speaker_counts: dict[str, int] = {}
         fallback_items: list[dict[str, Any]] = []
         speakers: list[dict[str, Any]] = []
+        pairs: list[tuple[Mapping[str, Any], dict[str, Any]]] = []
+        strategy_hits = {key: 0 for key in SPEAKER_STRATEGY_KEYS if flags[key]}
         for record in ctx.classifications:
             if record.get("label") != "dialogue":
                 continue
@@ -272,14 +296,71 @@ class SpeakerAttributionRule(Rule):
                 else:
                     speaker, matched_rule = UNKNOWN_SPEAKER, "fallback"
 
-            speakers.append(
-                {
-                    "start": start,
-                    "end": end,
-                    "speaker": speaker,
-                    "matched_rule": matched_rule,
-                }
+            # 细化策略只接管保守结果 fallback；逗号尾置台词保留其既有守卫。
+            if (
+                speaker == UNKNOWN_SPEAKER
+                and matched_rule == "fallback"
+                and record.get("matched_rule") != "comma_trailing"
+            ):
+                if flags["post_quote_tag_rejoin"]:
+                    resolved = _from_post_quote_tag_paragraph(
+                        scan_text,
+                        end,
+                        following_chars,
+                        names,
+                        pronouns,
+                        forms,
+                        exclusions,
+                    )
+                    if resolved is not None:
+                        speaker = resolved[0]
+                        matched_rule = strategy_matched_rule("post_quote_tag_rejoin")
+                        strategy_hits["post_quote_tag_rejoin"] += 1
+                if (
+                    speaker == UNKNOWN_SPEAKER
+                    and matched_rule == "fallback"
+                    and flags["narrative_subject_persistence"]
+                ):
+                    resolved = _from_narrative_persistence(
+                        scan_text,
+                        start,
+                        narration_chars,
+                        names,
+                        pronouns,
+                        clip_paragraph=paragraph_clipping,
+                    )
+                    if resolved is not None:
+                        speaker = resolved[0]
+                        matched_rule = strategy_matched_rule(
+                            "narrative_subject_persistence"
+                        )
+                        strategy_hits["narrative_subject_persistence"] += 1
+
+            speaker_info: dict[str, Any] = {
+                "start": start,
+                "end": end,
+                "speaker": speaker,
+                "matched_rule": matched_rule,
+            }
+            speakers.append(speaker_info)
+            pairs.append((record, speaker_info))
+
+        if flags["turn_alternation_dialogue"]:
+            strategy_hits["turn_alternation_dialogue"] = _apply_turn_alternation(
+                scan_text, pairs, names, pronouns
             )
+        if flags["inherit_previous_speaker"]:
+            strategy_hits["inherit_previous_speaker"] = (
+                _apply_inherit_previous_speaker(pairs)
+            )
+
+        for record, info in pairs:
+            speaker = info["speaker"]
+            matched_rule = info["matched_rule"]
+            start = info["start"]
+            end = info["end"]
+            if matched_rule not in counts:
+                counts[matched_rule] = 0
             counts[matched_rule] += 1
             speaker_counts[speaker] = speaker_counts.get(speaker, 0) + 1
             if matched_rule == "fallback" and len(fallback_items) < fallback_limit:
@@ -294,7 +375,7 @@ class SpeakerAttributionRule(Rule):
                 )
 
         ctx.speakers.extend(speakers)
-        ctx.report[self.name] = {
+        report: dict[str, Any] = {
             "context_chars": context_chars,
             "narration_chars": narration_chars,
             "following_chars": following_chars,
@@ -307,6 +388,16 @@ class SpeakerAttributionRule(Rule):
             "fallback_items": fallback_items,
             "name_overlap_warnings": _name_overlap_warnings(text, names),
         }
+        if any(flags.values()):
+            report["enabled_strategies"] = [
+                key for key in SPEAKER_STRATEGY_KEYS if flags[key]
+            ]
+            report["by_strategy"] = {
+                key: strategy_hits.get(key, 0)
+                for key in SPEAKER_STRATEGY_KEYS
+                if flags[key]
+            }
+        ctx.report[self.name] = report
         return text
 
     @staticmethod

@@ -14,10 +14,12 @@ from ui.services.advanced_mode import (
     RuleDraftItem,
     analyze_format,
     default_draft_items,
+    default_strategy_items,
     diagnose_novel,
     recommendation_states,
     render_analysis_text,
     run_advanced_result,
+    strategy_config_overrides,
     validate_draft,
 )
 from ui.services.output_formats import (
@@ -28,6 +30,7 @@ from ui.services.output_formats import (
 from ui.services.paths import config_dir, project_root
 from ui.services.rule_catalog import DEFAULT_RULE_ENTRIES, RULE_CATALOG
 from ui.services.runner import run_pipeline_result
+from ui.services.strategy_catalog import SPEAKER_STRATEGIES, SPEAKER_STRATEGY_DEFAULTS
 
 SAMPLE = project_root() / "test_samples" / "syn_01_standard_corner.txt"
 
@@ -63,11 +66,49 @@ class RuleCatalogAndOutputFormatTests(unittest.TestCase):
         self.assertEqual([item.title for item in formats], ["YoVoice 故事模式"])
         fmt = get_default_output_format()
         self.assertEqual(fmt.rule_entries, DEFAULT_RULE_ENTRIES)
+        self.assertEqual(fmt.config_overrides["yovoice_formatter"], {"mode": "story"})
         self.assertEqual(
-            fmt.config_overrides, {"yovoice_formatter": {"mode": "story"}}
+            fmt.config_overrides["speaker_attribution"],
+            {
+                "post_quote_tag_rejoin": False,
+                "narrative_subject_persistence": False,
+                "turn_alternation_dialogue": False,
+                "inherit_previous_speaker": False,
+            },
         )
         self.assertNotIn("tagged", fmt.title)
         self.assertNotIn("纯文本", " ".join(item.title for item in formats))
+
+    def test_speaker_strategy_catalog_and_default_draft(self) -> None:
+        self.assertEqual(
+            [info.key for info in SPEAKER_STRATEGIES],
+            list(SPEAKER_STRATEGY_DEFAULTS),
+        )
+        self.assertEqual(
+            [info.title for info in SPEAKER_STRATEGIES],
+            [
+                "空行后纯言语标签段回接",
+                "叙述主语延续",
+                "两人对话轮换",
+                "沿用上一个说话人",
+            ],
+        )
+        self.assertTrue(all(not info.default_enabled for info in SPEAKER_STRATEGIES))
+        self.assertTrue(all(info.summary and info.detail for info in SPEAKER_STRATEGIES))
+        self.assertEqual(
+            {info.tier for info in SPEAKER_STRATEGIES}, {"补漏型", "实验型"}
+        )
+        strategies = default_strategy_items()
+        self.assertEqual(len(strategies), 4)
+        self.assertTrue(all(not item.enabled for item in strategies))
+        self.assertEqual(
+            strategy_config_overrides(strategies),
+            {info.key: False for info in SPEAKER_STRATEGIES},
+        )
+        strategies[0].enabled = True
+        overrides = strategy_config_overrides(strategies)
+        self.assertTrue(overrides["post_quote_tag_rejoin"])
+        self.assertFalse(overrides["inherit_previous_speaker"])
 
 
 class PipelineOverrideTests(unittest.TestCase):
@@ -230,6 +271,15 @@ class AdvancedServiceTests(unittest.TestCase):
         no_norm[0].enabled = False
         self.assertEqual(validate_draft(no_norm), [])
 
+        # 启用细化策略但关闭说话人归属：给出可操作的静态冲突提示。
+        strategies = default_strategy_items()
+        strategies[0].enabled = True
+        strategy_codes = {
+            c.code for c in validate_draft(no_attribution, strategies)
+        }
+        self.assertIn("strategy_needs_attribution", strategy_codes)
+        self.assertEqual(validate_draft(items, strategies), [])
+
     def test_diagnose_novel_conflict_report_and_render(self) -> None:
         novel = self.tmp / "conflict.txt"
         novel.write_text(
@@ -252,11 +302,97 @@ class AdvancedServiceTests(unittest.TestCase):
             diagnosis.analysis,
             default_draft_items(),
             validate_draft(default_draft_items()),
+            strategies=default_strategy_items(),
         )
         self.assertIn("【格式体检】", text)
+        self.assertIn("【说话人归属细化策略（默认关闭，单独开启试算）】", text)
         self.assertIn("【文本级判定冲突（保守提示）】", text)
         self.assertIn("short_quote", text)
         self.assertIn("程序不会自动改优先级", text)
+
+    def test_strategy_evaluation_and_rendering(self) -> None:
+        novel = self.tmp / "strategies.txt"
+        novel.write_text(
+            "「你来了。」\n\n"
+            "许嘉怡低声道。\n\n"
+            "唐妩把杯子放下，转身去拿伞。\n"
+            "雨点噼里啪啦地打在窗玻璃上。\n"
+            "「走吧。」\n",
+            encoding="utf-8",
+        )
+        diagnosis = diagnose_novel(novel, config_path=self.rules_path)
+        self.assertFalse(diagnosis.strategy_error)
+        by_key = {
+            item.strategy_id: item for item in diagnosis.strategy_evaluations
+        }
+        self.assertEqual(set(by_key), set(SPEAKER_STRATEGY_DEFAULTS))
+        self.assertEqual(by_key["post_quote_tag_rejoin"].hits, 1)
+        self.assertEqual(by_key["narrative_subject_persistence"].hits, 1)
+        self.assertTrue(by_key["post_quote_tag_rejoin"].examples)
+        example = by_key["post_quote_tag_rejoin"].examples[0]
+        self.assertEqual(example.before, "[未知]")
+        self.assertEqual(example.after, "许嘉怡")
+        self.assertEqual(
+            example.matched_rule, "strategy_post_quote_tag_rejoin"
+        )
+
+        strategies = default_strategy_items()
+        strategies[0].enabled = True
+        text = render_analysis_text(
+            diagnosis,
+            diagnosis.analysis,
+            default_draft_items(),
+            validate_draft(default_draft_items(), strategies),
+            strategies=strategies,
+        )
+        self.assertIn("[已启用] 空行后纯言语标签段回接", text)
+        self.assertIn("单独开启可补 1 句", text)
+        self.assertIn("示例：“你来了。”", text)
+        self.assertIn("[未启用] 叙述主语延续", text)
+
+    def test_run_advanced_result_applies_strategy_without_writing_yaml(self) -> None:
+        novel = self.tmp / "rejoin.txt"
+        novel.write_text("「你来了。」\n\n许嘉怡低声道。\n", encoding="utf-8")
+        before = self.rules_path.read_text(encoding="utf-8")
+        strategies = default_strategy_items()
+        off = run_advanced_result(
+            novel,
+            default_draft_items(),
+            strategies=strategies,
+            config_path=self.rules_path,
+        )
+        self.assertNotIn("细化策略命中", off.report)
+        self.assertNotIn("strategy_post_quote_tag_rejoin", off.report)
+
+        strategies[0].enabled = True
+        on = run_advanced_result(
+            novel,
+            default_draft_items(),
+            strategies=strategies,
+            config_path=self.rules_path,
+        )
+        self.assertIn("细化策略命中    : post_quote_tag_rejoin×1", on.report)
+        self.assertIn("strategy_post_quote_tag_rejoin", on.report)
+        self.assertEqual(
+            self.rules_path.read_text(encoding="utf-8"), before
+        )
+
+        # 即使 YAML 被手工把策略改成 true，高级模式草稿全部关闭仍保持保守。
+        data = yaml.safe_load(before)
+        data["config"]["speaker_attribution"]["post_quote_tag_rejoin"] = True
+        self.rules_path.write_text(
+            yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
+        locked = run_advanced_result(
+            novel,
+            default_draft_items(),
+            strategies=default_strategy_items(),
+            config_path=self.rules_path,
+        )
+        self.assertNotIn("strategy_post_quote_tag_rejoin", locked.report)
+        self.assertNotIn("细化策略命中", locked.report)
+        self.rules_path.write_text(before, encoding="utf-8")
 
     def test_run_advanced_result_uses_draft_and_raises_on_conflict(self) -> None:
         before = self.rules_path.read_text(encoding="utf-8")

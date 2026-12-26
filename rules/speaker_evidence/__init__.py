@@ -8,9 +8,11 @@
 - colon：冒号引导句主语与听者线索回填（优先级 3、4）
 - post_quote：闭引号后紧邻叙述的主语（优先级 5）
 - narrative：开引号前最后一个完整叙述句的主语（优先级 6）
+- aggressive：默认关闭的细化策略（空行后纯言语标签段回接、叙述主语延续、
+  两人对话轮换、沿用上一个说话人），只接管保守链的 fallback
 
-依赖方向：pronouns、window ← names ← verb、comma、colon、post_quote、narrative
-← 规则主模块 ``rules.speaker_attribution``。子模块不 import 规则主模块，
+依赖方向：pronouns、window ← names ← verb、comma、colon、post_quote、narrative、
+aggressive ← 规则主模块 ``rules.speaker_attribution``。子模块不 import 规则主模块，
 归属裁定顺序只在主模块 ``SpeakerAttributionRule.apply`` 一处。
 """
 

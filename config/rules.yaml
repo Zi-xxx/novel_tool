@@ -53,6 +53,11 @@ config:
     # 所有引号片段内部先打码，不从中取人名/代词/言语动词。
     paragraph_boundary_clipping: true
     mask_quote_interiors: true
+    # 细化策略（默认全部关闭；高级模式里可按需勾选，只接管 fallback，不推翻已有明确证据）
+    post_quote_tag_rejoin: false          # 空行后紧邻纯言语标签段（如 许嘉怡低声道。）时回接主语
+    narrative_subject_persistence: false  # 紧邻叙述句无人物主语时，沿用同段更早叙述句主语
+    turn_alternation_dialogue: false      # 同块恰有两名明确参与者时，独立成段对白按说话人轮换补全
+    inherit_previous_speaker: false       # 高风险实验：剩余 fallback 沿用最近一个已知说话人
     fallback_limit: 10       # 报告中保留多少条 [未知] 示例
   speaker_alias:
     aliases_file: speaker_aliases.yaml   # 相对本配置文件；[未知] 禁止参与归并

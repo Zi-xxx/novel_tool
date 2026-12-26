@@ -376,6 +376,9 @@ class TkPageTests(unittest.TestCase):
                 self.root.update()
                 self.assertEqual(len(page._items), 6)
                 self.assertEqual(len(page._rule_rows), 6)
+                self.assertEqual(len(page._strategies), 4)
+                self.assertEqual(len(page._strategy_rows), 4)
+                self.assertTrue(all(not item.enabled for item in page._strategies))
                 self.assertEqual(
                     [item.title for item in page._items],
                     [
@@ -539,6 +542,75 @@ class TkPageTests(unittest.TestCase):
         self.assertIn("静态冲突", page.status_var.get())
         page.destroy()
 
+    def test_advanced_mode_strategy_draft_recommendation_and_conflict(self) -> None:
+        import ui.pages.advanced_mode as page_module
+        from ui.services.paths import config_dir
+
+        with tempfile.TemporaryDirectory() as raw:
+            tmp = Path(raw)
+            cfg_dir = tmp / "config"
+            shutil.copytree(config_dir(), cfg_dir)
+            rules_path = cfg_dir / "rules.yaml"
+            novel = tmp / "strategy.txt"
+            novel.write_text("「你来了。」\n\n许嘉怡低声道。\n", encoding="utf-8")
+            old_path = page_module.rules_config_path
+            page_module.rules_config_path = lambda: rules_path
+            try:
+                page = page_module.AdvancedModePage(self.root)
+                self.root.update()
+                page.path_var.set(str(novel))
+                self.assertTrue(page._analyze())
+                self.root.update()
+
+                # 分析后给出可点击采用策略的建议。
+                strategy_button = next(
+                    button
+                    for button, adopted in page._recommendation_buttons
+                    if "采用策略：空行后纯言语标签段回接" in button.cget("text")
+                    and not adopted
+                )
+                strategy_button.invoke()
+                self.root.update()
+                self.assertTrue(page._strategies[0].enabled)
+                self.assertTrue(page._strategy_vars[0].get())
+                box_text = page.analysis_box.get("1.0", "end")
+                self.assertIn("[已启用] 空行后纯言语标签段回接", box_text)
+                self.assertFalse(page._static_conflicts)
+
+                # 关闭说话人归属后，已启用策略触发静态冲突并禁止运行。
+                speaker_index = next(
+                    index
+                    for index, item in enumerate(page._items)
+                    if item.entry.endswith("SpeakerAttributionRule")
+                )
+                page._rule_vars[speaker_index].set(False)
+                page._on_toggle_rule(speaker_index)
+                self.root.update()
+                self.assertTrue(
+                    any(
+                        conflict.code == "strategy_needs_attribution"
+                        for conflict in page._static_conflicts
+                    )
+                )
+                self.assertTrue(page.run_button.instate(["disabled"]))
+                page._rule_vars[speaker_index].set(True)
+                page._on_toggle_rule(speaker_index)
+                self.root.update()
+                self.assertFalse(page._static_conflicts)
+
+                # 用启用的策略真实运行，报告里出现策略命中。
+                page._start_run()
+                deadline = time.time() + 10
+                while page._running and time.time() < deadline:
+                    self.root.update()
+                    time.sleep(0.02)
+                self.assertFalse(page._running)
+                output = page.output.get("1.0", "end")
+                self.assertIn("细化策略命中    : post_quote_tag_rejoin×1", output)
+                page.destroy()
+            finally:
+                page_module.rules_config_path = old_path
+
     def test_kv_and_yaml_text_editor_types(self) -> None:
         import ui.pages.wordlist_editor as page_module
 
@@ -695,7 +767,15 @@ class TkPageTests(unittest.TestCase):
             self.assertEqual(run_mock.call_args.kwargs["output_format_title"], "YoVoice 故事模式")
             self.assertEqual(
                 run_mock.call_args.kwargs["config_overrides"],
-                {"yovoice_formatter": {"mode": "story"}},
+                {
+                    "yovoice_formatter": {"mode": "story"},
+                    "speaker_attribution": {
+                        "post_quote_tag_rejoin": False,
+                        "narrative_subject_persistence": False,
+                        "turn_alternation_dialogue": False,
+                        "inherit_previous_speaker": False,
+                    },
+                },
             )
 
         sample = NORMAL_SAMPLE

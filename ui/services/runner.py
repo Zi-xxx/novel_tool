@@ -158,6 +158,9 @@ def run_pipeline_result(
             "fallback",
         ):
             lines.append(f"{rule_name:<16}: {by_rule.get(rule_name, 0)}")
+        by_strategy = speaker_report.get("by_strategy")
+        if isinstance(by_strategy, dict) and by_strategy:
+            lines.append(f"细化策略命中    : {_hits_text(by_strategy)}")
         lines.append(
             f"说话人分布      : {_hits_text(speaker_report.get('speaker_counts'))}"
         )

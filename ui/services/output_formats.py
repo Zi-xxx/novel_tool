@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ui.services.rule_catalog import DEFAULT_RULE_ENTRIES
+from ui.services.strategy_catalog import SPEAKER_STRATEGY_DEFAULTS
 
 
 @dataclass(frozen=True)
@@ -31,7 +32,10 @@ YOVOICE_STORY_FORMAT = OutputFormat(
     title="YoVoice 故事模式",
     description="输出「旁白：」与「角色：台词」文本，可直接导入 YoVoice 故事模式。",
     rule_entries=DEFAULT_RULE_ENTRIES,
-    config_overrides={"yovoice_formatter": {"mode": "story"}},
+    config_overrides={
+        "yovoice_formatter": {"mode": "story"},
+        "speaker_attribution": dict(SPEAKER_STRATEGY_DEFAULTS),
+    },
 )
 OUTPUT_FORMATS: tuple[OutputFormat, ...] = (YOVOICE_STORY_FORMAT,)
 DEFAULT_OUTPUT_FORMAT_ID = YOVOICE_STORY_FORMAT_ID

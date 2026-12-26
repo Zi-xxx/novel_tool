@@ -18,7 +18,10 @@ from ui.services.advanced_mode import (
     RuleDraftItem,
     RuleRecommendation,
     StaticConflict,
+    StrategyDraftItem,
+    StrategyEvaluation,
     default_draft_items,
+    default_strategy_items,
     diagnose_novel,
     recommendation_states,
     render_analysis_text,
@@ -31,6 +34,7 @@ from ui.services.paths import project_root, rules_config_path
 from ui.services.rule_catalog import rule_info
 from ui.services.rule_docs import load_rule_doc
 from ui.services.runner import PipelineResult
+from ui.services.strategy_catalog import speaker_strategy_info
 from ui.widgets import ScrollableFrame
 
 TITLE = "高级模式"
@@ -41,9 +45,13 @@ class AdvancedModePage(ttk.Frame):
         super().__init__(parent, padding=10)
         self.state = state
         self._items: list[RuleDraftItem] = default_draft_items()
+        self._strategies: list[StrategyDraftItem] = default_strategy_items()
         self._rule_rows: list[ttk.Frame] = []
         self._rule_vars: list[tk.BooleanVar] = []
         self._rule_checkbuttons: list[ttk.Checkbutton] = []
+        self._strategy_rows: list[ttk.Frame] = []
+        self._strategy_vars: list[tk.BooleanVar] = []
+        self._strategy_checkbuttons: list[ttk.Checkbutton] = []
         self._row_widget_groups: list[list[tk.Widget]] = []
         self._recommendation_buttons: list[tuple[ttk.Button, bool]] = []
         self._diagnosis: NovelDiagnosis | None = None
@@ -125,9 +133,16 @@ class AdvancedModePage(ttk.Frame):
         right.rowconfigure(0, weight=1)
         self.rules_scroll = ScrollableFrame(right)
         self.rules_scroll.grid(row=0, column=0, sticky="nsew")
-        self._rules_container = self.rules_scroll.inner
+        scroll_content = self.rules_scroll.inner
+        scroll_content.columnconfigure(0, weight=1)
+        self._rules_container = ttk.Frame(scroll_content)
+        self._rules_container.grid(row=0, column=0, sticky="ew")
         self._rules_container.columnconfigure(0, weight=1)
+        self._strategies_container = ttk.Frame(scroll_content)
+        self._strategies_container.grid(row=1, column=0, sticky="ew", pady=(12, 0))
+        self._strategies_container.columnconfigure(0, weight=1)
         self._rebuild_rule_rows()
+        self._rebuild_strategy_rows()
 
         lower = ttk.LabelFrame(paned, text="按当前方案运行与结果", padding=6)
         paned.add(lower, weight=2)
@@ -260,6 +275,120 @@ class AdvancedModePage(ttk.Frame):
         item.enabled = bool(self._rule_vars[index].get())
         self._refresh_draft_state()
 
+    # ------------------------------------------------------------------ 细化策略草稿
+    def _evaluation_for(self, key: str) -> StrategyEvaluation | None:
+        if self._diagnosis is None:
+            return None
+        for result in self._diagnosis.strategy_evaluations:
+            if result.strategy_id == key:
+                return result
+        return None
+
+    def _strategy_stat_text(self, key: str) -> str:
+        if self._diagnosis is None:
+            return "分析文件后显示本小说试算结果。"
+        if self._diagnosis.strategy_error:
+            return f"试算失败：{self._diagnosis.strategy_error}"
+        result = self._evaluation_for(key)
+        if result is None:
+            return "未取得该策略的试算结果。"
+        if result.error:
+            return f"试算失败：{result.error}"
+        if result.hits <= 0:
+            return "本小说单独开启未命中。"
+        text = f"本小说单独开启可补 {result.hits} 句。"
+        if result.examples:
+            first = result.examples[0]
+            content = " ".join(first.content.split())
+            if len(content) > 18:
+                content = content[:17] + "…"
+            text += f"示例：“{content}”（{first.before} → {first.after}）"
+        return text
+
+    def _rebuild_strategy_rows(self) -> None:
+        if not hasattr(self, "_strategies_container"):
+            return
+        for child in self._strategies_container.winfo_children():
+            child.destroy()
+        self._strategy_rows = []
+        self._strategy_vars = []
+        self._strategy_checkbuttons = []
+        ttk.Label(
+            self._strategies_container,
+            text="说话人归属细化策略（默认关闭，只接管原本为 [未知] 的对白）",
+            foreground="#333333",
+        ).grid(row=0, column=0, sticky="w", pady=(0, 4))
+        for offset, item in enumerate(self._strategies):
+            row_index = offset + 1
+            row = ttk.Frame(self._strategies_container)
+            row.grid(row=row_index, column=0, sticky="ew", pady=4)
+            row.columnconfigure(1, weight=1)
+
+            var = tk.BooleanVar(value=item.enabled)
+            check = ttk.Checkbutton(
+                row,
+                text=item.title,
+                variable=var,
+                command=lambda i=offset: self._on_toggle_strategy(i),
+            )
+            check.grid(row=0, column=0, sticky="nw")
+
+            text_frame = ttk.Frame(row)
+            text_frame.grid(row=0, column=1, sticky="ew", padx=(4, 0))
+            text_frame.columnconfigure(0, weight=1)
+            info = speaker_strategy_info(item.key)
+            label_text = item.label if item.label else "细化策略"
+            if info is not None:
+                label_text = f"{info.tier} · {info.risk} · 只接管 [未知]"
+            ttk.Label(
+                text_frame,
+                text=label_text,
+                foreground="#777777",
+            ).grid(row=0, column=0, sticky="w")
+            ttk.Label(
+                text_frame,
+                text=item.summary,
+                foreground="#333333",
+                wraplength=340,
+                justify="left",
+            ).grid(row=1, column=0, sticky="w", pady=(1, 0))
+            ttk.Label(
+                text_frame,
+                text=self._strategy_stat_text(item.key),
+                foreground="#555555",
+                wraplength=340,
+                justify="left",
+            ).grid(row=2, column=0, sticky="w", pady=(1, 0))
+            if item.detail:
+                ttk.Label(
+                    text_frame,
+                    text=item.detail,
+                    foreground="#777777",
+                    wraplength=340,
+                    justify="left",
+                ).grid(row=3, column=0, sticky="w", pady=(1, 0))
+
+            self._strategy_rows.append(row)
+            self._strategy_vars.append(var)
+            self._strategy_checkbuttons.append(check)
+
+    def _on_toggle_strategy(self, index: int) -> None:
+        if not (0 <= index < len(self._strategies)):
+            return
+        self._strategies[index].enabled = bool(self._strategy_vars[index].get())
+        self._refresh_draft_state()
+
+    def _apply_strategy(self, key: str) -> None:
+        changed = False
+        for item in self._strategies:
+            if item.key == key and not item.enabled:
+                item.enabled = True
+                changed = True
+                break
+        if changed:
+            self._rebuild_strategy_rows()
+            self._refresh_draft_state()
+
     def _move_rule(self, index: int, delta: int) -> None:
         target = index + delta
         if not (0 <= index < len(self._items) and 0 <= target < len(self._items)):
@@ -305,6 +434,7 @@ class AdvancedModePage(ttk.Frame):
         self.analysis_summary_var.set(
             "当前小说已切换，点击「分析文件」重新体检并查看推荐。"
         )
+        self._rebuild_strategy_rows()
         self._refresh_draft_state()
 
     def _browse(self) -> None:
@@ -344,6 +474,7 @@ class AdvancedModePage(ttk.Frame):
             self._analysis = None
             self._analysis_error = f"分析失败：{type(exc).__name__}: {exc}"
             self.analysis_summary_var.set(self._analysis_error)
+            self._rebuild_strategy_rows()
             self._refresh_draft_state()
             return False
         self._diagnosis = diagnosis
@@ -355,6 +486,7 @@ class AdvancedModePage(ttk.Frame):
             f"{diagnosis.analysis.line_count} 行"
         )
         self.analysis_summary_var.set(summary)
+        self._rebuild_strategy_rows()
         self._refresh_draft_state()
         return True
 
@@ -392,6 +524,7 @@ class AdvancedModePage(ttk.Frame):
                 text="当前文件没有需要额外推荐的规则调整。",
                 foreground="#777777",
             ).pack(anchor="w")
+        self._make_strategy_recommendation_rows()
         for hint in self._analysis.special_hints:
             button = ttk.Button(
                 self.recommendation_frame,
@@ -417,6 +550,46 @@ class AdvancedModePage(ttk.Frame):
             foreground="#555555",
         ).pack(side="left", padx=(6, 0))
         self._recommendation_buttons.append((button, state.adopted))
+
+    def _make_strategy_recommendation_rows(self) -> None:
+        if self._diagnosis is None:
+            return
+        if self._diagnosis.strategy_error:
+            return
+        beneficial = [
+            result
+            for result in self._diagnosis.strategy_evaluations
+            if not result.error and result.hits > 0
+        ]
+        if not beneficial:
+            return
+        ttk.Label(
+            self.recommendation_frame,
+            text="细化策略建议（点击“采用策略”才会启用本次策略）",
+            foreground="#333333",
+        ).pack(anchor="w", pady=(6, 0))
+        state_by_key = {item.key: item for item in self._strategies}
+        for result in beneficial:
+            strategy = state_by_key.get(result.strategy_id)
+            adopted = bool(strategy and strategy.enabled)
+            row = ttk.Frame(self.recommendation_frame)
+            row.pack(fill="x", pady=1)
+            if adopted:
+                button_text = f"已采用策略：{result.title}"
+            else:
+                button_text = f"采用策略：{result.title}（可补 {result.hits} 句）"
+            button = ttk.Button(
+                row,
+                text=button_text,
+                command=lambda key=result.strategy_id: self._apply_strategy(key),
+            )
+            button.pack(side="left")
+            ttk.Label(
+                row,
+                text=f"{result.tier} · {result.risk}",
+                foreground="#555555",
+            ).pack(side="left", padx=(6, 0))
+            self._recommendation_buttons.append((button, adopted))
 
     def _apply_recommendation(self, recommendation: RuleRecommendation) -> None:
         if recommendation.action != "enable_rule":
@@ -467,12 +640,13 @@ class AdvancedModePage(ttk.Frame):
         self.analysis_box.configure(state="disabled")
 
     def _refresh_draft_state(self) -> None:
-        self._static_conflicts = validate_draft(self._items)
+        self._static_conflicts = validate_draft(self._items, self._strategies)
         text = render_analysis_text(
             self._diagnosis,
             self._analysis,
             self._items,
             self._static_conflicts,
+            strategies=self._strategies,
             error=self._analysis_error,
         )
         self._set_analysis_box_text(text)
@@ -515,6 +689,14 @@ class AdvancedModePage(ttk.Frame):
                     button.state(["!disabled"])
             except tk.TclError:
                 continue
+        for check in self._strategy_checkbuttons:
+            try:
+                if self._running:
+                    check.state(["disabled"])
+                else:
+                    check.state(["!disabled"])
+            except tk.TclError:
+                continue
         # 首尾上下移动按钮重新按位置禁用
         for index, row in enumerate(self._rule_rows):
             action_button = row.winfo_children()[-1]
@@ -555,7 +737,7 @@ class AdvancedModePage(ttk.Frame):
                 "缺少输入文件", "请先选择要处理的小说 txt 文件。", parent=self
             )
             return
-        conflicts = validate_draft(self._items)
+        conflicts = validate_draft(self._items, self._strategies)
         if conflicts:
             messagebox.showwarning(
                 "方案存在冲突",
@@ -575,11 +757,15 @@ class AdvancedModePage(ttk.Frame):
             RuleDraftItem(entry=item.entry, enabled=item.enabled)
             for item in self._items
         ]
+        strategies_snapshot = [
+            StrategyDraftItem(key=item.key, enabled=item.enabled)
+            for item in self._strategies
+        ]
         work_queue: queue.Queue[tuple[str, object]] = queue.Queue()
         self._queue = work_queue
         worker = threading.Thread(
             target=self._worker,
-            args=(input_path, items_snapshot, work_queue),
+            args=(input_path, items_snapshot, strategies_snapshot, work_queue),
             daemon=True,
         )
         worker.start()
@@ -589,11 +775,15 @@ class AdvancedModePage(ttk.Frame):
         self,
         input_path: str,
         items: list[RuleDraftItem],
+        strategies: list[StrategyDraftItem],
         work_queue: queue.Queue[tuple[str, object]],
     ) -> None:
         try:
             result = run_advanced_result(
-                input_path, items, config_path=rules_config_path()
+                input_path,
+                items,
+                strategies=strategies,
+                config_path=rules_config_path(),
             )
         except Exception as exc:
             detail = traceback.format_exc()
