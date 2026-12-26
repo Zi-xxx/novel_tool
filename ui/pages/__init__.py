@@ -12,5 +12,6 @@ PAGE_LIST = [
     "ui.pages.quote_candidates_page",
     "ui.pages.speaker_alias_page",
     "ui.pages.rule_switch",
+    "ui.pages.special_format_page",
     "ui.pages.runner_page",
 ]

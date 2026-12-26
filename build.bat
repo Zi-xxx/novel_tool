@@ -45,6 +45,7 @@ echo [2/3] Building dist\novel_tool.exe with PyInstaller...
     --hidden-import yaml ^
     --collect-submodules core ^
     --collect-submodules rules ^
+    --collect-submodules special_formats ^
     --collect-submodules ui ^
     "ui\app.py"
 if errorlevel 1 (

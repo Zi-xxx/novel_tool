@@ -27,4 +27,4 @@ select = ["E", "F", "W", "I", "UP", "B"]
 ignore = ["E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["core", "rules", "ui"]
+known-first-party = ["core", "rules", "special_formats", "ui"]

@@ -60,10 +60,18 @@ class TkPageTests(unittest.TestCase):
         notebook = ttk.Notebook(self.root)
         populate_notebook(notebook)
         self.root.update()
-        self.assertEqual(len(PAGE_LIST), 6)
+        self.assertEqual(len(PAGE_LIST), 7)
         self.assertEqual(
             [notebook.tab(tab, "text") for tab in notebook.tabs()],
-            ["词表编辑", "人名候选", "引号候选", "说话人归并", "规则开关", "运行与报告"],
+            [
+                "词表编辑",
+                "人名候选",
+                "引号候选",
+                "说话人归并",
+                "规则开关",
+                "特殊格式处理",
+                "运行与报告",
+            ],
         )
 
         dummy = types.ModuleType("dummy_empty_page")
@@ -98,6 +106,7 @@ class TkPageTests(unittest.TestCase):
         self.assertEqual(by_title["人名候选"]._file_var.get(), "book_a.txt")
         self.assertEqual(by_title["引号候选"]._file_var.get(), "book_a.txt")
         self.assertEqual(by_title["说话人归并"]._novel_var.get(), "book_a.txt")
+        self.assertEqual(by_title["特殊格式处理"].path_var.get(), "book_a.txt")
 
         state.set_novel("book_b.txt")
         self.root.update()
@@ -105,6 +114,7 @@ class TkPageTests(unittest.TestCase):
         self.assertEqual(by_title["人名候选"]._file_var.get(), "book_b.txt")
         self.assertEqual(by_title["引号候选"]._file_var.get(), "book_b.txt")
         self.assertEqual(by_title["说话人归并"]._novel_var.get(), "book_b.txt")
+        self.assertEqual(by_title["特殊格式处理"].path_var.get(), "book_b.txt")
 
     def test_name_candidates_page_scan_check_and_append(self) -> None:
         import ui.pages.name_candidates_page as page_module
@@ -527,6 +537,68 @@ class TkPageTests(unittest.TestCase):
                 self.assertEqual(yaml_file.read_text(encoding="utf-8"), "x: [1, 2]\n")
             finally:
                 page_module.editors_config_path = old_path
+
+    def test_special_format_page_preview_convert_and_no_hit_warning(self) -> None:
+        import ui.pages.special_format_page as page_module
+        from ui.services.app_state import AppState
+
+        with tempfile.TemporaryDirectory() as raw:
+            root_dir = Path(raw)
+            source = root_dir / "raw.txt"
+            target = root_dir / "raw_标准格式.txt"
+            no_hit = root_dir / "normal.txt"
+            source.write_text("她走近。\n: 你好\n： 第二句\n", encoding="utf-8")
+            no_hit.write_text("普通文本，没有冒号台词。\n", encoding="utf-8")
+
+            state = AppState()
+            page = page_module.SpecialFormatPage(self.root, state=state)
+            self.root.update()
+            self.assertEqual(
+                page.tool_var.get(), "行首冒号台词转引号"
+            )
+            page.path_var.set(str(source))
+            page._preview()
+            preview_text = page.output.get("1.0", "end")
+            self.assertIn("可转换 2 行", preview_text)
+            self.assertIn("「你好」", preview_text)
+            self.assertIn("「第二句」", preview_text)
+            self.assertEqual(page._last_preview.preview.matched_count, 2)
+
+            with (
+                mock.patch.object(
+                    page_module.filedialog,
+                    "asksaveasfilename",
+                    return_value=str(target),
+                ) as save_dialog,
+                mock.patch.object(page_module.messagebox, "showinfo") as showinfo,
+            ):
+                returned = page._convert_as()
+            self.assertEqual(returned, target)
+            save_dialog.assert_called_once()
+            showinfo.assert_called_once()
+            self.assertEqual(
+                target.read_text(encoding="utf-8"),
+                "她走近。\n「你好」\n「第二句」\n",
+            )
+            self.assertEqual(state.current_novel, str(target))
+            self.assertEqual(page.path_var.get(), str(target))
+            self.assertIn("转换完成", page.status_var.get())
+            self.assertIn("已转换 2 行", page.output.get("1.0", "end"))
+
+            page.path_var.set(str(no_hit))
+            with (
+                mock.patch.object(
+                    page_module.messagebox, "showwarning"
+                ) as showwarning,
+                mock.patch.object(
+                    page_module.filedialog, "asksaveasfilename"
+                ) as save_dialog2,
+            ):
+                self.assertIsNone(page._convert_as())
+            showwarning.assert_called_once()
+            save_dialog2.assert_not_called()
+            self.assertIn("没有命中", page.status_var.get())
+            page.destroy()
 
     def test_runner_page_async_disable_and_real_report(self) -> None:
         import ui.pages.runner_page as page_module
