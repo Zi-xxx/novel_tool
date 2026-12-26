@@ -26,6 +26,7 @@ from ui.services.speaker_alias_service import (
     occurrences_for,
     save_alias_groups,
 )
+from ui.widgets import SplitPane
 
 TITLE = "说话人归并"
 
@@ -88,12 +89,19 @@ class SpeakerAliasPage(ttk.Frame):
             row=0, column=4, sticky="e"
         )
 
-        paned = ttk.Panedwindow(self, orient="horizontal")
+        paned = SplitPane(
+            self,
+            orient="horizontal",
+            sash_width=6,
+            initial_ratio=0.4,
+            min_first=300,
+            min_second=320,
+        )
         paned.grid(row=2, column=0, sticky="nsew")
-        left = ttk.Frame(paned, padding=(0, 0, 8, 0))
-        right = ttk.Frame(paned)
-        paned.add(left, weight=2)
-        paned.add(right, weight=3)
+        left = ttk.Frame(paned, padding=(0, 0, 4, 0))
+        right = ttk.Frame(paned, padding=(4, 0, 0, 0))
+        paned.add(left, minsize=300)
+        paned.add(right, minsize=320)
 
         self._build_left(left)
         self._build_right(right)
@@ -164,7 +172,7 @@ class SpeakerAliasPage(ttk.Frame):
         self.occ_tree.bind("<<TreeviewSelect>>", self._on_occurrence_select)
 
         self.preview = scrolledtext.ScrolledText(
-            parent, wrap="word", height=4, state="disabled", font=("Microsoft YaHei UI", 9)
+            parent, wrap="char", height=4, state="disabled", font=("Microsoft YaHei UI", 9)
         )
         self.preview.grid(row=4, column=0, sticky="nsew", pady=(4, 0))
 

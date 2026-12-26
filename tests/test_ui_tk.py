@@ -381,14 +381,12 @@ class TkPageTests(unittest.TestCase):
                 self.assertTrue(all(not item.enabled for item in page._strategies))
                 self.assertEqual(page.analysis_box.cget("wrap"), "char")
                 self.assertEqual(page.output.cget("wrap"), "char")
-                panes = [
-                    widget
-                    for widget in page.winfo_children()
-                    if isinstance(widget, (ttk.PanedWindow, tk.PanedWindow))
-                ]
-                self.assertTrue(panes)
-                self.assertIsInstance(panes[0], tk.PanedWindow)
-                self.assertEqual(str(panes[0].cget("opaqueresize")), "0")
+                from ui.widgets import SplitPane
+
+                self.assertIsInstance(page._vertical_split, SplitPane)
+                self.assertEqual(page._vertical_split.orient, "vertical")
+                self.assertIsInstance(page._horizontal_split, SplitPane)
+                self.assertEqual(page._horizontal_split.orient, "horizontal")
                 self.assertEqual(
                     [item.title for item in page._items],
                     [
@@ -665,6 +663,70 @@ class TkPageTests(unittest.TestCase):
         self.root.update_idletasks()
         self.assertIsNone(frame._scrollregion_job)
         frame.destroy()
+
+    def test_split_pane_previews_then_applies_on_release(self) -> None:
+        from types import SimpleNamespace
+
+        from ui.widgets import SplitPane
+
+        split = SplitPane(
+            self.root,
+            orient="horizontal",
+            sash_width=6,
+            initial_ratio=0.5,
+            min_first=100,
+            min_second=100,
+        )
+        split.place(x=0, y=0, width=600, height=300)
+        left = ttk.Frame(split)
+        right = ttk.Frame(split)
+        split.add(left, minsize=100)
+        split.add(right, minsize=100)
+        self.root.update()
+        self.root.update_idletasks()
+        left_width = left.winfo_width()
+        right_width = right.winfo_width()
+        self.assertGreater(left_width, 100)
+        self.assertGreater(right_width, 100)
+        self.assertEqual(split.sash.winfo_width(), 6)
+
+        root_x = split.winfo_rootx()
+        root_y = split.winfo_rooty()
+        split._on_drag_start(
+            SimpleNamespace(x_root=root_x + left_width + 2, y_root=root_y + 20)
+        )
+        self.root.update_idletasks()
+        self.assertTrue(split._preview.place_info())
+        self.assertEqual(left.winfo_width(), left_width)
+
+        # 拖动过程中只移动预览线，两栏实际宽度保持不变，避免内容反复重排。
+        split._on_drag_motion(
+            SimpleNamespace(x_root=root_x + 400, y_root=root_y + 20)
+        )
+        self.root.update_idletasks()
+        self.assertEqual(left.winfo_width(), left_width)
+        preview_x = int(split._preview.place_info()["x"])
+        self.assertAlmostEqual(preview_x, 399, delta=3)
+
+        split._on_drag_end(SimpleNamespace())
+        self.root.update_idletasks()
+        self.assertEqual(split._preview.place_info(), {})
+        self.assertAlmostEqual(left.winfo_width(), 400 - 3, delta=4)
+        self.assertGreaterEqual(right.winfo_width(), 100)
+
+        # 拖到超过另一栏最小宽度时会被夹在 min_second 之内。
+        split._on_drag_start(
+            SimpleNamespace(
+                x_root=root_x + left.winfo_width() + 2, y_root=root_y + 20
+            )
+        )
+        split._on_drag_motion(
+            SimpleNamespace(x_root=root_x + 900, y_root=root_y + 20)
+        )
+        split._on_drag_end(SimpleNamespace())
+        self.root.update_idletasks()
+        self.assertEqual(right.winfo_width(), 100)
+        split.destroy()
 
     def test_kv_and_yaml_text_editor_types(self) -> None:
         import ui.pages.wordlist_editor as page_module

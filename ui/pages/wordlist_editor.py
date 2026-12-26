@@ -23,6 +23,7 @@ from ui.services.fileio import (
     write_document,
 )
 from ui.services.paths import editors_config_path
+from ui.widgets import SplitPane
 
 TITLE = "词表编辑"
 
@@ -59,12 +60,19 @@ class WordlistEditorPage(ttk.Frame):
             foreground="#555555",
         ).grid(row=0, column=0, sticky="w", pady=(0, 8))
 
-        paned = ttk.Panedwindow(self, orient="horizontal")
+        paned = SplitPane(
+            self,
+            orient="horizontal",
+            sash_width=6,
+            initial_ratio=0.27,
+            min_first=210,
+            min_second=380,
+        )
         paned.grid(row=1, column=0, sticky="nsew")
-        left = ttk.Frame(paned, padding=(0, 0, 8, 0))
-        right = ttk.Frame(paned)
-        paned.add(left, weight=1)
-        paned.add(right, weight=4)
+        left = ttk.Frame(paned, padding=(0, 0, 4, 0))
+        right = ttk.Frame(paned, padding=(4, 0, 0, 0))
+        paned.add(left, minsize=210)
+        paned.add(right, minsize=380)
 
         left.columnconfigure(0, weight=1)
         left.rowconfigure(1, weight=1)
@@ -230,7 +238,7 @@ class WordlistEditorPage(ttk.Frame):
     def _build_text_editor(self, kind: str, doc: EditableDocument) -> None:
         widget = scrolledtext.ScrolledText(
             self.editor_host,
-            wrap="word",
+            wrap="char",
             undo=True,
             font=("Consolas", 10),
         )

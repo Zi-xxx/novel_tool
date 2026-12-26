@@ -35,7 +35,7 @@ from ui.services.rule_catalog import rule_info
 from ui.services.rule_docs import load_rule_doc
 from ui.services.runner import PipelineResult
 from ui.services.strategy_catalog import speaker_strategy_info
-from ui.widgets import ScrollableFrame
+from ui.widgets import ScrollableFrame, SplitPane
 
 TITLE = "高级模式"
 
@@ -103,16 +103,32 @@ class AdvancedModePage(ttk.Frame):
             justify="left",
         ).grid(row=1, column=0, sticky="w", pady=(2, 0))
 
-        # 使用经典 PanedWindow 并关闭 opaqueresize：拖动分割线时只画预览线，
-        # 松开鼠标后才重新布局子控件，避免每次鼠标移动都重排文本与规则列表。
-        paned = self._make_paned(self, orient="vertical")
+        # SplitPane 拖动时只移动真实子控件做的预览线，不重排子面板，
+        # 也避免系统代理分割线在 Windows 上留下的残影。
+        paned = SplitPane(
+            self,
+            orient="vertical",
+            sash_width=6,
+            initial_ratio=0.59,
+            min_first=160,
+            min_second=140,
+        )
+        self._vertical_split = paned
         paned.grid(row=2, column=0, sticky="nsew")
 
-        upper = self._make_paned(paned, orient="horizontal")
-        paned.add(upper, stretch="always", minsize=160, height=390)
+        upper = SplitPane(
+            paned,
+            orient="horizontal",
+            sash_width=6,
+            initial_ratio=0.61,
+            min_first=260,
+            min_second=280,
+        )
+        self._horizontal_split = upper
+        paned.add(upper, minsize=160)
 
         left = ttk.LabelFrame(upper, text="格式体检 / 推荐 / 冲突提示", padding=6)
-        upper.add(left, stretch="always", minsize=260, width=690)
+        upper.add(left, minsize=260)
         left.columnconfigure(0, weight=1)
         left.rowconfigure(0, weight=1)
 
@@ -130,7 +146,7 @@ class AdvancedModePage(ttk.Frame):
         right = ttk.LabelFrame(
             upper, text="规则链（本次草稿，初始按默认情况勾选）", padding=6
         )
-        upper.add(right, stretch="always", minsize=280, width=430)
+        upper.add(right, minsize=280)
         right.columnconfigure(0, weight=1)
         right.rowconfigure(0, weight=1)
         self.rules_scroll = ScrollableFrame(right)
@@ -147,7 +163,7 @@ class AdvancedModePage(ttk.Frame):
         self._rebuild_strategy_rows()
 
         lower = ttk.LabelFrame(paned, text="按当前方案运行与结果", padding=6)
-        paned.add(lower, stretch="always", minsize=140, height=270)
+        paned.add(lower, minsize=140)
         lower.columnconfigure(0, weight=1)
         lower.rowconfigure(1, weight=1)
 
@@ -182,18 +198,6 @@ class AdvancedModePage(ttk.Frame):
         self._refresh_draft_state()
         if state is not None:
             state.subscribe(self._on_novel_changed)
-
-    @staticmethod
-    def _make_paned(parent: tk.Misc, *, orient: str) -> tk.PanedWindow:
-        return tk.PanedWindow(
-            parent,
-            orient=orient,
-            opaqueresize=False,
-            bd=0,
-            sashwidth=5,
-            sashrelief="raised",
-            showhandle=False,
-        )
 
     def _on_path_var_changed(self, *_args: object) -> None:
         if hasattr(self, "run_button"):

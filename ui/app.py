@@ -35,7 +35,7 @@ def _add_error_tab(notebook: ttk.Notebook, module_path: str, exc: BaseException)
     detail = "".join(
         traceback.format_exception(type(exc), exc, exc.__traceback__)
     )
-    box = scrolledtext.ScrolledText(frame, wrap="word", height=18)
+    box = scrolledtext.ScrolledText(frame, wrap="char", height=18)
     box.insert("1.0", f"{type(exc).__name__}: {exc}\n\n{detail}")
     box.configure(state="disabled")
     box.pack(fill="both", expand=True, pady=(8, 0))

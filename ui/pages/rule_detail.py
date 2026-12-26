@@ -10,7 +10,7 @@ from ui.services.rule_docs import RuleDoc, render_config_text, render_source_tex
 
 
 def _readonly_text(
-    parent: tk.Misc, *, font: tuple[str, int], wrap: str = "word"
+    parent: tk.Misc, *, font: tuple[str, int], wrap: str = "char"
 ) -> scrolledtext.ScrolledText:
     widget = scrolledtext.ScrolledText(
         parent,

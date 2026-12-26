@@ -114,7 +114,7 @@ class SpecialFormatPage(ttk.Frame):
 
         self.output = scrolledtext.ScrolledText(
             self,
-            wrap="word",
+            wrap="char",
             height=20,
             state="disabled",
             font=("Microsoft YaHei UI", 10),

@@ -125,7 +125,7 @@ class QuoteCandidatesPage(ttk.Frame):
         detail.columnconfigure(0, weight=1)
         detail.rowconfigure(0, weight=1)
         self.detail_text = tk.Text(
-            detail, height=5, wrap="word", state="disabled",
+            detail, height=5, wrap="char", state="disabled",
         )
         self.detail_text.grid(row=0, column=0, sticky="nsew")
 
