@@ -1,4 +1,4 @@
-"""特殊格式工具箱与“行首冒号台词转引号”小工具的单元测试。"""
+"""特殊格式工具箱与内置小工具的单元测试。"""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from pathlib import Path
 
 from special_formats import get_tool, list_tools
 from special_formats.tools.colon_dialogue import ColonDialogueTool
+from special_formats.tools.soft_wrap_join import SoftWrapJoinTool
 from ui.services.special_format_service import (
     convert_special_format_file,
     preview_special_format_file,
@@ -15,16 +16,21 @@ from ui.services.special_format_service import (
 
 
 class SpecialFormatRegistryTests(unittest.TestCase):
-    def test_registry_exposes_colon_dialogue_tool(self) -> None:
+    def test_registry_exposes_builtin_tools(self) -> None:
         tools = list_tools()
         self.assertTrue(tools)
         ids = [tool.tool_id for tool in tools]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertIn("colon-dialogue", ids)
+        self.assertIn("soft-wrap-join", ids)
 
         tool = get_tool("colon-dialogue")
         self.assertIsInstance(tool, ColonDialogueTool)
         self.assertEqual(tool.title, "行首冒号台词转引号")
+
+        soft_wrap = get_tool("soft-wrap-join")
+        self.assertIsInstance(soft_wrap, SoftWrapJoinTool)
+        self.assertEqual(soft_wrap.title, "固定行宽软换行合并")
 
     def test_unknown_tool_rejected(self) -> None:
         with self.assertRaises(ValueError):

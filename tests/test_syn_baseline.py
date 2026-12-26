@@ -2,6 +2,7 @@
 
 与 ``test_golden_samples.py`` 的分工：
 - golden 快照锁定 26 个样例的逐字节输出与上下文哈希，任何行为变化都会失败；
+  固定行宽样例会先经 ``SoftWrapJoinTool`` 预处理（见 test_golden_samples.py）；
 - 本文件锁定 10 篇 ``syn_*.txt`` 的可读聚合指标（引号分类、分类规则命中、
   归属方法分布、逐篇计数），并按快照里的 ``thresholds`` 守住两条质量门：
   ``unknown_ratio``（未分类引号占比）与 ``fallback_ratio``（说话人回退占比）。
@@ -24,6 +25,7 @@ from pathlib import Path
 
 from core.io import read_text
 from core.pipeline import Pipeline
+from special_formats.tools.soft_wrap_join import SoftWrapJoinTool
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "rules.yaml"
@@ -46,6 +48,7 @@ def _ratio(part: int, whole: int) -> float:
 def _compute_baseline() -> dict[str, object]:
     """用默认配置逐篇运行 syn 样例，汇总可读的聚合基线。"""
     pipeline = Pipeline.from_config(CONFIG_PATH)
+    soft_wrap = SoftWrapJoinTool()
     totals: Counter[str] = Counter()
     classify_rules: Counter[str] = Counter()
     attribution_methods: Counter[str] = Counter()
@@ -53,6 +56,8 @@ def _compute_baseline() -> dict[str, object]:
 
     for path in sorted(SAMPLES_DIR.glob("syn_*.txt")):
         source, _encoding = read_text(path)
+        # 固定行宽折行先走特殊格式小工具，模拟用户「预处理 -> 主流程」的流程。
+        source = soft_wrap.convert(source).text
         pipeline.run(source)
         report = pipeline.context.report
         quote_report = report["quote_classify"]

@@ -214,7 +214,6 @@ class PipelineTests(unittest.TestCase):
             [
                 "quote_normalize",
                 "ellipsis_normalize",
-                "soft_wrap_join",
                 "quote_classify",
                 "speaker_attribution",
                 "speaker_alias",

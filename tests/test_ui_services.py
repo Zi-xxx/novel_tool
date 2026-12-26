@@ -182,7 +182,6 @@ class RulesStoreTests(unittest.TestCase):
             [
                 "rules.quote_normalize:QuoteNormalizeRule",
                 "rules.ellipsis_normalize:EllipsisNormalizeRule",
-                "rules.soft_wrap_join:SoftWrapJoinRule",
                 "rules.quote_classify:QuoteClassifyRule",
                 "rules.speaker_attribution:SpeakerAttributionRule",
                 "rules.speaker_alias:SpeakerAliasRule",
@@ -192,7 +191,7 @@ class RulesStoreTests(unittest.TestCase):
         )
         self.assertEqual(
             [item.enabled for item in items],
-            [True, True, True, True, True, True, False, True],
+            [True, True, True, True, True, False, True],
         )
 
     def test_toggle_reorder_save_and_reload(self) -> None:
@@ -203,7 +202,7 @@ class RulesStoreTests(unittest.TestCase):
 
             items = load_pipeline_items(rules_path)
             items[0].enabled = False
-            items[4], items[6] = items[6], items[4]
+            items[3], items[5] = items[5], items[3]
             save_pipeline_items(rules_path, items)
 
             saved_text = rules_path.read_text(encoding="utf-8")
@@ -218,7 +217,7 @@ class RulesStoreTests(unittest.TestCase):
             )
             self.assertEqual(
                 [item.enabled for item in reloaded],
-                [False, True, True, True, False, True, True, True],
+                [False, True, True, False, True, True, True],
             )
             # 非 pipeline 内容与注释保留
             self.assertIn("output_encoding: utf-8", saved_text)
@@ -240,7 +239,6 @@ class RulesStoreTests(unittest.TestCase):
                     "rules.quote_normalize:QuoteNormalizeRule",
                     "rules.future:FutureRule",
                     "rules.ellipsis_normalize:EllipsisNormalizeRule",
-                    "rules.soft_wrap_join:SoftWrapJoinRule",
                     "rules.quote_classify:QuoteClassifyRule",
                     "rules.speaker_attribution:SpeakerAttributionRule",
                     "rules.speaker_alias:SpeakerAliasRule",
@@ -378,7 +376,7 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("fallback        : 4", report)
         self.assertIn("未归属示例", report)
         self.assertIn(
-            "引号标准化 -> 省略号标准化 -> 软换行合并 -> 引号分类 -> 说话人归属 -> 说话人归并 -> Yovoice 格式输出",
+            "引号标准化 -> 省略号标准化 -> 引号分类 -> 说话人归属 -> 说话人归并 -> Yovoice 格式输出",
             report,
         )
         self.assertIn("'引号分类':", report)
@@ -411,7 +409,7 @@ class RunnerTests(unittest.TestCase):
 
             report = run_pipeline(self.sample, rules_path)
             self.assertIn(
-                "省略号标准化 -> 软换行合并 -> 引号分类 -> 说话人归属 -> 说话人归并 -> Yovoice 格式输出",
+                "省略号标准化 -> 引号分类 -> 说话人归属 -> 说话人归并 -> Yovoice 格式输出",
                 report,
             )
             self.assertNotIn("引号标准化 ->", report)

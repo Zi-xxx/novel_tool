@@ -8,8 +8,12 @@ from __future__ import annotations
 
 from special_formats.base import SpecialFormatTool
 from special_formats.tools.colon_dialogue import ColonDialogueTool
+from special_formats.tools.soft_wrap_join import SoftWrapJoinTool
 
-_TOOL_TYPES: tuple[type[SpecialFormatTool], ...] = (ColonDialogueTool,)
+_TOOL_TYPES: tuple[type[SpecialFormatTool], ...] = (
+    ColonDialogueTool,
+    SoftWrapJoinTool,
+)
 
 
 def list_tools() -> tuple[SpecialFormatTool, ...]:

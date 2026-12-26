@@ -52,21 +52,21 @@
 | --- | --- | ---: | --- | --- |
 | `syn_01_standard_corner.txt` | UTF-8 / LF | 944 | **基线常规章**：纯「」直角引号，标准句号、逗号、冒号，常规言语动词（说/问/答/道/叹），覆盖言语动词、冒号引导、整行引号、行首引号、引号后叙述、前句主语、代词 `她` | 引号 29：dialogue 29 / special 0 / **unknown 0**（`post_speech_verb`×2、`comma_trailing`×1）；归属：explicit_name 1、pronoun 9、colon_subject 4、comma_subject 1、post_quote 10、fallback 4（唐妩 9 / 许嘉怡 7 / 她 9 / [未知] 4）；`comma_subject` 为 `「拿着，手都冻红了。」` → 唐妩；`你什么时候来的？`/`成交。` → 许嘉怡，`在你盯着…`/`五天。` → 唐妩 |
 | `syn_02_curly_quotes_punctuation.txt` | UTF-8 / LF | 977 | **标点变体章**：弯引号 “”、单弯引号 ‘’、全角引号、英文引号；省略号变体 `……` / `......` / `…`；引号内嵌套 `‘能治百病’`；句末“。”落在闭引号外 | quote_normalize + ellipsis_normalize 全量生效；引号 32：dialogue 31 / special 0 / unknown 1（`「你从哪儿听来的这些？」`：句号后直接开引号，既非逗号也非行首）；归属 pronoun 3、colon_subject 3、comma_subject 6、post_quote 9、fallback 10（苏晚 10 / 顾清 8 / 她 3 / [未知] 10）；6 条逗号台词全部由 `comma_subject` 归对（顾清×3、苏晚×3） |
-| `syn_03_softwrap_35.txt` | UTF-8 / LF | 881 | **固定行宽 35 字折行章**：段落按 35 字符硬换行、段落间空行，对话引号被折在行中间 | `soft_wrap_join` detected=True，modal_length=35，density=0.368，source_lines 38 → merged 25，removed_breaks 13；引号 25：25/0/0；归属 explicit_name 1、pronoun 4、colon_subject 3、comma_subject 1、post_quote 5、fallback 11（`骑手` 不在词表那条 `comma_trailing` 严格回退 `[未知]`） |
+| `syn_03_softwrap_35.txt` | UTF-8 / LF | 881 | **固定行宽 35 字折行章**：段落按 35 字符硬换行、段落间空行，对话引号被折在行中间 | 先经特殊格式小工具「固定行宽软换行合并」：检测到 35 字（密集占比 0.368），可合并 11 段、删除 13 处软换行；转换后运行主流程，引号 25：25/0/0；归属 explicit_name 1、pronoun 4、colon_subject 3、comma_subject 1、post_quote 5、fallback 11（`骑手` 不在词表那条 `comma_trailing` 严格回退 `[未知]`） |
 | `syn_04_pronoun_special_quotes.txt` | UTF-8 / LF | 1032 | **第一人称 + 特殊引号章**：`我/她/妈/班主任/老师` 代词称谓；`所谓「」/称作「」/烧成「」的/标题是「」/写着「」/「」这两个字/「」的` 等 special 模板；`『』` 嵌套；「咯噔」短引号；`speaker_alias.yaml` 把 `我` 归并为 `主角` | 引号 35：dialogue 24 / **special 10** / unknown 1（A7 未修）；pattern_hits：meta_reference 2、naming_verb 2、naming_frame 1、title_frame 2，post_quote_trigger:的 2，short_quote 1；归属 explicit_name 1、pronoun 12、colon_subject 1、comma_subject 1、post_quote 2、fallback 7；`我` 输出为 `[主角]` |
 | `syn_05_colon_and_implied.txt` | UTF-8 / LF | 1007 | **冒号引导与密集对白章**：`许嘉怡：「…」` 姓名标签式、冒号后整句台词、无主语冒号引导句 + 听者线索（`盯着许嘉怡` / `冲着许嘉怡`） | 引号 38：dialogue 38 / special 0 / unknown 0；归属 **colon_subject 13、colon_implied 3、comma_subject 4**、post_quote 4、explicit_name 1、pronoun 1、fallback 12（连续无标签对白无法归属，符合“不做角色交替推断”的设计） |
 | `syn_06_bug_quote_format.txt` | UTF-8 / LF | 925 | **缺陷挖掘①：引号格式边界**。见下文“已暴露问题 A” | 引号 27：dialogue 20 / special 2 / unknown 5（`comma_trailing` 3）；`unclosed_open=1`、`orphan_close=0`、`adjacent_dialogue×1`；最长片段 54 字（第六处跨页那条）；归属 explicit_name 1、pronoun 3、colon_subject 2、comma_subject 2、post_quote 3、fallback 9；A4 吞并、A2 第二段均已修 |
 | `syn_07_bug_speaker_heuristics.txt` | UTF-8 / LF | 1137 | **缺陷挖掘②：说话人归属边界**。见下文“已暴露问题 B” | 引号 45：dialogue 45 / special 0 / unknown 0（`comma_trailing` 8 条）；归属 explicit_name 5、pronoun 2、colon_subject 8、comma_subject 8、post_quote 15、fallback 7（8 条逗号台词全部由 `comma_subject` 归对；`我在。`/`那个……`/`没多久。`/`知道错了就好。`/`我的。` 等跨段误归属已由同行 `post_quote` 归正）；name_overlap_warnings = 1 条（`王静怡` ⊃ `王静`） |
-| `syn_08_bug_softwrap_crlf.txt` | UTF-8 / **CRLF** | 972 | **固定行宽 35 字 + CRLF 章**：验证 CRLF 输入、引号跨行、软换行合并后的归属与输出 | `soft_wrap_join` detected=True，modal_length=35，density=0.306，36 → 27 行，removed_breaks 9；引号 27：**27/0/0**（`comma_trailing` 7）；归属 explicit_name 2、pronoun 8、colon_subject 3、comma_subject 3、post_quote 5、fallback 6（周梓涵 7 / 他 8 / 陆思明 6 / [未知] 6；`骑手` 不在词表那条逗号台词严格回退 `[未知]`） |
+| `syn_08_bug_softwrap_crlf.txt` | UTF-8 / **CRLF** | 972 | **固定行宽 35 字 + CRLF 章**：验证 CRLF 输入、引号跨行、软换行合并后的归属与输出 | 先经「固定行宽软换行合并」：检测到 35 字（密集占比 0.306），可合并 7 段、删除 9 处软换行；转换后运行主流程，引号 27：**27/0/0**（`comma_trailing` 7）；归属 explicit_name 2、pronoun 8、colon_subject 3、comma_subject 3、post_quote 5、fallback 6（周梓涵 7 / 他 8 / 陆思明 6 / [未知] 6；`骑手` 不在词表那条逗号台词严格回退 `[未知]`） |
 | `syn_09_gb18030_crlf.txt` | **GB18030** / CRLF | 1006 | 编码回归：与 `syn_01` 正文相同，GB18030 + CRLF | 解码后正文与 syn_01 仅换行符不同；报告逐项相同（29：29/0/0，`by_rule` 一致，归属分布一致） |
 | `syn_10_utf16le_bom.txt` | **UTF-16 LE BOM** / CRLF | 1006 | 编码回归：与 `syn_01` 正文相同，UTF-16 LE BOM + CRLF | 同上，自动识别为 utf-16-le |
 
 ## 二、样例覆盖到的项目能力
 
-- 规则链全部 7 条均被触发：`quote_normalize`、`ellipsis_normalize`、`soft_wrap_join`（03/08 命中，其余原样不触发）、`quote_classify`、`speaker_attribution`、`speaker_alias`（04 的 `我→主角`）、`yovoice_formatter`。
+- 主流程规则链全部 6 条均被触发：`quote_normalize`、`ellipsis_normalize`、`quote_classify`、`speaker_attribution`、`speaker_alias`（04 的 `我→主角`）、`yovoice_formatter`；固定行宽样例会先在「特殊格式处理」中经 `SoftWrapJoinTool` 预处理（03/08 命中，其余原样不触发），主流程不再包含 `soft_wrap_join` 规则。
 - `quote_classify` 各分支：`speech_verb`、`colon`、`standalone_line`、`line_start_quote`、`non_dialogue_pattern`（meta_reference/naming_verb/naming_frame/title_frame）、`post_quote_trigger`、`short_quote`、`post_speech_verb`（syn_01）、`adjacent_dialogue`（syn_06）、`comma_trailing`（syn_01~08，含行内台词，如闭引号后同一行还有叙述；`comma_trailing_rejected` 原因新增 `list_after`，挡掉闭引号后的列举接续）、`fallback`；报告新增 `post_speech_verb_hits` / `post_speech_verb_rejected` / `comma_trailing_hits` / `comma_trailing_rejected` / `adjacent_dialogue_hits` / `adjacent_dialogue_rejected`；LIFO 栈配对下未闭合开引号只计数不产记录（syn_06 `unclosed_open=1`、`orphan_close=0`）。
 - `speaker_attribution` 各分支：`explicit_name`、`pronoun`、`colon_subject`、`colon_implied`、`comma_subject`（仅 `comma_trailing` 片段，取逗号前最近分句主语；解析不到则严格回退 `[未知]`）、`post_quote`、`narrative_subject`、`fallback`；以及 `name_overlap_warnings`。归属上下文默认只读叙述：`paragraph_boundary_clipping`（遇空行段落边界截断，单换行不截断）、`mask_quote_interiors`（所有引号片段内部打码，保留定界符与偏移）。
-- 输入输出边界：UTF-8 / GB18030 / UTF-16 LE BOM；LF / CRLF；固定行宽软换行 vs 逐行排版（不误触发）。
+- 输入输出边界：UTF-8 / GB18030 / UTF-16 LE BOM；LF / CRLF；固定行宽软换行（先经特殊格式小工具预处理）vs 逐行排版（小工具不误触发）。
 - 词表交互：`speech_verbs`（说/道/问/喊/答/叫/骂/吼/喝/叹/嘀咕/嘟囔/冷笑/低声/追问/喃喃）、`speech_verb_exclusions`、`non_dialogue_triggers`、`post_quote_triggers`、`pronouns`、`characters`。
 
 ## 三、已暴露的问题 / 薄弱点（实测，非推测）
@@ -104,8 +104,8 @@
 
 ### C. 软换行 / 编码
 
-- `syn_03`、`syn_08` 均按预期触发 `soft_wrap_join`（modal_length=35，density 0.368 / 0.306），CRLF 输入在 `syn_08` 中正常处理；`syn_01`/`02`/`04`/`05` 未被误触发（density 0~0.125）。
-- `syn_08` 中如有把 `「` 或 `」` 折到行尾/行首的断点，合并后不影响匹配（规则顺序正确，`soft_wrap_join` 在 `quote_classify` 之前）。
+- `syn_03`、`syn_08` 均按预期被特殊格式小工具「固定行宽软换行合并」识别（modal_length=35，density 0.368 / 0.306；分别合并 11 段、删除 13 处软换行，以及合并 7 段、删除 9 处软换行），CRLF 输入在 `syn_08` 中正常处理；`syn_01`/`02`/`04`/`05` 未被误触发（density 0~0.125）。
+- `syn_08` 中如有把 `「` 或 `」` 折到行尾/行首的断点，合并后不影响匹配（使用流程正确：先用特殊格式小工具转换，再运行主流程）。
 - `syn_09`（GB18030+CRLF）与 `syn_10`（UTF-16 LE BOM+CRLF）解码后正文与 `syn_01` 仅换行符不同，`by_matched_rule`、分类计数与说话人归属分布均逐项一致（`speech_verb` 9、`line_start_quote` 12 等）；`quote_classify` 的左右上下文窗口按逻辑字符计数，CRLF 记 1 个换行并归一为 `\n`，`\r` 不再占用窗口预算（2026-12-25 已修复）。
 
 ## 四、建议的用法

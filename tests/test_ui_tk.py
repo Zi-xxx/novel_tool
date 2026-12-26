@@ -556,6 +556,9 @@ class TkPageTests(unittest.TestCase):
             self.assertEqual(
                 page.tool_var.get(), "行首冒号台词转引号"
             )
+            self.assertIn(
+                "固定行宽软换行合并", page.tool_combo.cget("values")
+            )
             page.path_var.set(str(source))
             page._preview()
             preview_text = page.output.get("1.0", "end")

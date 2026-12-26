@@ -1,5 +1,9 @@
 """全样例行为快照：锁定 ``test_samples/*.txt`` 经默认配置流水线的输出与上下文。
 
+固定行宽软换行属于特殊格式，正式流程要求先经「特殊格式处理」的小工具转换再
+运行主流程；因此快照计算前会显式调用 ``SoftWrapJoinTool``（对普通样例原样返回），
+以覆盖“手动预处理 -> 主流程”的完整用法。
+
 用途：纯重构（搬移函数、拆模块）期间，任何输出字节、分类/归属结果或报告数值的
 变化都会让本测试失败。规则行为的有意调整，应在评审中单独确认后更新快照：
 
@@ -17,6 +21,7 @@ from pathlib import Path
 
 from core.io import read_text
 from core.pipeline import Pipeline
+from special_formats.tools.soft_wrap_join import SoftWrapJoinTool
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "rules.yaml"
@@ -39,9 +44,11 @@ def _sample_files() -> list[Path]:
 def _compute_snapshot() -> dict[str, dict[str, object]]:
     """逐份样例运行默认流水线，记录输出文本与上下文的摘要。"""
     pipeline = Pipeline.from_config(CONFIG_PATH)
+    soft_wrap = SoftWrapJoinTool()
     snapshot: dict[str, dict[str, object]] = {}
     for path in _sample_files():
         source, _encoding = read_text(path)
+        source = soft_wrap.convert(source).text
         output = pipeline.run(source)
         ctx = pipeline.context
         snapshot[path.name] = {

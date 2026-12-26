@@ -8,12 +8,6 @@ config:
   ellipsis_normalize:
     form: double             # double -> ……；single -> …
     min_dots: 3              # 纯 ASCII 句点连续达到该数量才转换
-  soft_wrap_join:
-    min_line_length: 25      # 众数行宽下限（字符数）
-    tolerance: 2             # 行宽容差
-    min_density: 0.25        # 接近众数行宽的行占比阈值
-    min_lines: 8             # 密集行最少条数
-    join_mode: paragraph     # 整段合并为一行，保留段落间空行
   quote_classify:
     context_chars: 8         # 取开引号前 N 个字符作为上下文
     speech_verbs: speech_verbs                    # 引用顶层 wordlists 的键名
@@ -92,7 +86,6 @@ config:
 pipeline:
   - rules.quote_normalize:QuoteNormalizeRule
   - rules.ellipsis_normalize:EllipsisNormalizeRule
-  - rules.soft_wrap_join:SoftWrapJoinRule
   - rules.quote_classify:QuoteClassifyRule
   - rules.speaker_attribution:SpeakerAttributionRule
   - rules.speaker_alias:SpeakerAliasRule
