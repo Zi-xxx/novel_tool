@@ -6,7 +6,7 @@
 
 ## 普通用户：下载即用（Windows，不需要装 Python）
 
-1. 打开 [Releases](https://github.com/Zi-xxx/novel_tool/releases/latest) 页面，下载最新的压缩包（例如 `novel_tool_v0.2.1_windows_x64.zip`）。
+1. 打开 [Releases](https://github.com/Zi-xxx/novel_tool/releases/latest) 页面，下载最新的压缩包（例如 `novel_tool_v0.3.0_windows_x64.zip`）。
 2. 把压缩包整个解压到一个文件夹，不要只拖出 exe：要让 `novel_tool.exe` 和 `config` 文件夹放在一起。
 3. 双击 `novel_tool.exe` 打开桌面窗口。
 4. 切到「一键处理」页，选择小说 txt，确认输出格式为「YoVoice 故事模式」，点击运行；看完报告后点「保存输出…」导出结果。一键处理使用内置规则预设，不受 `rules.yaml` 里 `pipeline` 改动的影响，但仍会读取配置参数和词表。
