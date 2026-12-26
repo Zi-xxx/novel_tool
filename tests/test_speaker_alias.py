@@ -165,11 +165,11 @@ class SpeakerAliasPipelineTests(unittest.TestCase):
             output = pipeline.run(
                 "小明说：「走吧。」\n李明说：「一起去。」\n同桌说：「等等。」\n"
             )
-            self.assertIn("[小明] 走吧。", output)
-            self.assertIn("[小明] 一起去。", output)
-            self.assertIn("[小明] 等等。", output)
-            self.assertNotIn("[李明]", output)
-            self.assertNotIn("[同桌]", output)
+            self.assertIn("小明：走吧。", output)
+            self.assertIn("小明：一起去。", output)
+            self.assertIn("小明：等等。", output)
+            self.assertNotIn("李明：", output)
+            self.assertNotIn("同桌：", output)
             report = pipeline.context.report["speaker_alias"]
             self.assertEqual(report["mapped_total"], 2)
             self.assertEqual(

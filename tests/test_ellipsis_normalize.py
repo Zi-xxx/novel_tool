@@ -88,8 +88,8 @@ class EllipsisPipelineIntegrationTests(unittest.TestCase):
 
         output = pipeline.run('他沉默了片刻......然后说："……好吧。"\n')
 
-        # “然后说：”叙述句以“他”开头，按代词归属并保留实际词形 [他]
-        self.assertEqual(output, "[旁白] 他沉默了片刻……然后说：\n[他] ……好吧。\n")
+        # 只有一个说话人且整段不足 3 行，按 YoVoice 的剧本判定条件退回保留引号格式
+        self.assertEqual(output, "他沉默了片刻……然后说：“……好吧。”\n")
         self.assertEqual(
             [rule.name for rule in pipeline.rules],
             [

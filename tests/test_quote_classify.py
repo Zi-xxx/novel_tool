@@ -883,15 +883,14 @@ class QuoteClassifyPipelineIntegrationTests(unittest.TestCase):
 
         self.assertEqual(
             output,
-            "[旁白] 他低声道：\n"
-            "[他] 快走。\n"
-            "[旁白] 这所谓【绝对防御位置】很长。\n"
-            "[旁白] 屏幕显示【嗯】。\n"
-            "[旁白] 屏幕显示\n"
-            "[未知] 好！\n"
-            "[旁白] 。\n"
-            "[旁白] 屏幕显示：\n"
-            "[未知] 最后一段也不短\n",
+            "旁白：他低声道：\n"
+            "他：快走。\n"
+            "旁白：这所谓【绝对防御位置】很长。\n"
+            "旁白：屏幕显示【嗯】。\n"
+            "旁白：屏幕显示\n"
+            "未知：好！\n"
+            "旁白：屏幕显示：\n"
+            "未知：最后一段也不短\n",
         )
         self.assertEqual(
             [rule.name for rule in pipeline.rules],

@@ -392,10 +392,10 @@ class RunnerTests(unittest.TestCase):
         self.assertIsInstance(result, PipelineResult)
         self.assertEqual(result.report, run_pipeline(self.sample))
         self.assertEqual(result.output_encoding, "utf-8")
-        self.assertIn("[唐妩] 你要是不拿，我就拿了。", result.output)
-        self.assertIn("[许嘉怡] 你什么时候来的？", result.output)
-        self.assertIn("[唐妩] 在你盯着鱼豆腐发呆的第三分钟。", result.output)
-        self.assertEqual(len(result.output.splitlines()), 73)
+        self.assertIn("唐妩：你要是不拿，我就拿了。", result.output)
+        self.assertIn("许嘉怡：你什么时候来的？", result.output)
+        self.assertIn("唐妩：在你盯着鱼豆腐发呆的第三分钟。", result.output)
+        self.assertEqual(len(result.output.splitlines()), 61)
 
     def test_disabled_rule_is_skipped_by_runner(self) -> None:
         with tempfile.TemporaryDirectory() as raw:

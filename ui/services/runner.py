@@ -184,6 +184,11 @@ def run_pipeline_result(
                 f"输出行数        : {yovoice_report.get('lines', 0)}",
             ]
         )
+        story_format = yovoice_report.get("story_format")
+        if story_format == "script":
+            lines.append("故事模式格式    : 剧本格式（旁白：内容 / 角色：台词）")
+        elif story_format == "novel":
+            lines.append("故事模式格式    : 引号小说格式（保留引号）")
         for label, count in yovoice_report.get("rendered_by_label", {}).items():
             lines.append(f"渲染 {label:<10}: {count}")
         inlined = yovoice_report.get("inlined_by_label")

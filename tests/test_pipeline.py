@@ -204,10 +204,10 @@ class PipelineTests(unittest.TestCase):
 
         output = pipeline.run_file(input_path, output_path)
 
-        self.assertEqual(output, "[旁白] 他说：\n[他] 你好，「世界」。\n")
+        self.assertEqual(output, "他说：“你好，「世界」。”\n")
         self.assertEqual(
             output_path.read_bytes(),
-            "[旁白] 他说：\n[他] 你好，「世界」。\n".encode(),
+            "他说：“你好，「世界」。”\n".encode(),
         )
         self.assertEqual(
             [rule.name for rule in pipeline.rules],
@@ -236,7 +236,7 @@ class PipelineTests(unittest.TestCase):
 
         self.assertEqual(
             output_path.read_text(encoding="utf-8"),
-            "[旁白] 【保留】和【转换】\n",
+            "【保留】和【转换】\n",
         )
 
     def test_real_config_treats_nahanzhe_quote_as_speech(self) -> None:

@@ -66,6 +66,9 @@ config:
     line_ending: lf          # lf 或 crlf
     trailing_newline: true
   yovoice_formatter:
+    # story: 输出 YoVoice「故事模式」导入用的剧本格式（旁白：... / 角色：台词）；
+    # tagged: 旧版 [旁白] / [角色] 分段，适合自己查看或给其他工具二次处理。
+    mode: story
     narration_prefix: "[旁白] "
     unknown_speaker: "[未知]"
     # 引号段行级模板：{content} 为引号内文字，{speaker} 仅 dialogue 从 ctx.speakers 取值。

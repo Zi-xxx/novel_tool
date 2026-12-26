@@ -95,10 +95,10 @@ class SoftWrapJoinRuleTests(unittest.TestCase):
         output = pipeline.run(text)
         self.assertTrue(pipeline.context.report["soft_wrap_join"]["detected"])
         lines = output.splitlines()
-        self.assertEqual(len(lines), 3)  # 两段旁白 + 中间一个空行
-        self.assertTrue(lines[0].startswith("[旁白] "))
-        self.assertEqual(sum(1 for line in lines if line.startswith("[旁白] ")), 2)
-        self.assertNotIn("\n[旁白] ", lines[0])
+        self.assertEqual(len(lines), 2)  # 两段旁白，各自完整一行
+        self.assertEqual(lines[0], lines[1])
+        self.assertTrue(lines[0].startswith("这一段文字用来模拟"))
+        self.assertNotIn("[旁白]", output)
 
     def test_real_project_config_keeps_normal_sample_unchanged(self) -> None:
         # 显式指定逐行排版的合成样例：syn_01 是 UTF-8/LF、无软换行，报告计数稳定。
@@ -106,7 +106,7 @@ class SoftWrapJoinRuleTests(unittest.TestCase):
         pipeline = Pipeline.from_config(ROOT / "config" / "rules.yaml")
         output = pipeline.run(sample.read_text(encoding="utf-8-sig"))
         self.assertFalse(pipeline.context.report["soft_wrap_join"]["detected"])
-        self.assertEqual(len(output.splitlines()), 73)
+        self.assertEqual(len(output.splitlines()), 61)
 
 
 if __name__ == "__main__":

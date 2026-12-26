@@ -2,11 +2,11 @@
 
 把小说 txt 整理成适合语音合成（如 Yovoice）使用的文本工具。
 
-它会自动统一引号、省略号和被排版折断的换行，分清哪些引号是人物对话、哪些只是特殊用法，尽量判断每句对话是谁说的，最后按「旁白 / 角色」分段输出。既可以用桌面窗口点着用，也可以用命令行批量处理。
+它会自动统一引号、省略号和被排版折断的换行，分清哪些引号是人物对话、哪些只是特殊用法，尽量判断每句对话是谁说的，最后按「旁白：内容 / 角色：台词」输出。既可以用桌面窗口点着用，也可以用命令行批量处理。
 
 ## 普通用户：下载即用（Windows，不需要装 Python）
 
-1. 打开 [Releases](https://github.com/Zi-xxx/novel_tool/releases/latest) 页面，下载最新的压缩包（例如 `novel_tool_v0.2.0_windows_x64.zip`）。
+1. 打开 [Releases](https://github.com/Zi-xxx/novel_tool/releases/latest) 页面，下载最新的压缩包（例如 `novel_tool_v0.2.1_windows_x64.zip`）。
 2. 把压缩包整个解压到一个文件夹，不要只拖出 exe：要让 `novel_tool.exe` 和 `config` 文件夹放在一起。
 3. 双击 `novel_tool.exe` 打开桌面窗口。
 4. 切到「运行与报告」页，选择小说 txt，点击运行；看完报告后点「保存输出…」导出结果。
@@ -139,7 +139,7 @@ build.bat               PyInstaller 打包脚本
 | 引号分类 | `quote_classify` | 定位引号片段并按上下文分类到 `ctx.classifications`（`dialogue` / `special` / `unknown`） |
 | 说话人归属 | `speaker_attribution` | 为每条 `dialogue` 归属说话人到 `ctx.speakers`（优先级：言语动词 → 冒号引导句主语 → 冒号引导句听者线索回填 → 逗号尾置台词的前分句主语 → 引号后叙述 → 前一句叙述主语 → `[未知]`）；代词/称谓词保留实际词形，如 `我` → `[我]`、`爸爸` → `[爸爸]`、`老师` → `[老师]` |
 | 说话人归并 | `speaker_alias` | 按 `config/speaker_aliases.yaml` 把用户认定的多个说话人标签统一成自定义输出名（`[未知]` 禁止参与） |
-| Yovoice 格式输出 | `yovoice_formatter` | 只消费分类与归属结果，输出 `[旁白]` / `[角色]` 分段；`inline_map` 可把 `special` 引号替换成 `【…】` 等符号内联回旁白 |
+| Yovoice 格式输出 | `yovoice_formatter` | 只消费分类与归属结果。默认 `mode: story` 输出 YoVoice「故事模式」能识别的剧本格式：每行 `旁白：内容` 或 `角色：台词`，保留章节标题行，导入后每句对话直接带上说话人；不用再靠 YoVoice 猜“某某说”。`inline_map` 可把 `special` 引号替换成 `【…】` 等符号内联回旁白。改成 `mode: tagged` 可切回旧的 `[旁白]` / `[角色]` 标签分段 |
 
 > 会改变文本长度的规则（前面三条）必须排在 `quote_classify` 之前；每次 `Pipeline.run()` 都会清空 `report` / `classifications` / `speakers`，同一 `Pipeline` 实例可重复使用（`config` 与 `wordlists` 保留）。
 >
@@ -152,7 +152,9 @@ build.bat               PyInstaller 打包脚本
 > - `mask_quote_interiors`：归属前把所有引号片段内部替换为空格（保留定界符与偏移），不从任何引号内部取人名、代词或言语动词——他人对白里的“你/我”以及 `special`/`unknown` 引号里的“X 说……”都不会再泄漏成说话人线索。
 > 报告键相应增加 `paragraph_boundary_clipping`、`mask_quote_interiors`。
 >
-> `speaker_attribution` 的 `pronouns` 指向 `wordlists/pronouns.txt`（代词与称谓词表，覆盖人称代词、亲属称谓、职业/身份称谓、泛指人物，共 344 条），识别到哪个词就把该词原样写入 `speaker`，Yovoice 输出为 `[我]`、`[爸爸]`、`[老师]` 等；不配置时退回内置基础表，配置为空词表则关闭代词归属。调整词表无需改代码。
+> `speaker_attribution` 的 `pronouns` 指向 `wordlists/pronouns.txt`（代词与称谓词表，覆盖人称代词、亲属称谓、职业/身份称谓、泛指人物，共 344 条），识别到哪个词就把该词原样写入 `speaker`，故事模式下作为 `我：…`、`爸爸：…`、`老师：…` 等角色名输出；旧版标签模式显示为 `[我]`、`[爸爸]`、`[老师]`。不配置时退回内置基础表，配置为空词表则关闭代词归属。调整词表无需改代码。
+>
+> Yovoice 故事模式输出说明：默认配置 `config.yovoice_formatter.mode: story` 会把每条对话写成 `角色：台词`，旁白写成 `旁白：内容`，章节标题行保持原样（YoVoice 会按它分章），像 `许嘉怡：` 这种重复的纯说话人标签会省略。全书只有一个说话人时旁白会标成 `叙述者：`，因为 YoVoice 要求整本至少出现两个不同角色名才启用剧本识别；如果行数或角色数仍达不到它的要求，会退回保留 `“引号”` 的小说格式，避免输出一堆 YoVoice 不认识的 `旁白：` 行。`story_format` 报告项会显示最终用的是 `script` 还是 `novel`。
 >
 > `quote_classify` 有两个归属类开关（`config/rules.yaml`，默认均为 `true`，单独设为 `false` 即恢复旧行为）：
 > - `post_speech_verb`：识别闭引号后同一分句的标签动词（如 `「你什么时候来的？」许嘉怡问。`、`「……」她说，然后走开。`，右侧可带一个前导逗号），仅排在结构模板/触发词之后，用于接住原本会落 `short_quote`/`unknown` 的尾置标签，命中记 `post_speech_verb:<动词>`；

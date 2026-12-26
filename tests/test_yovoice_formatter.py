@@ -21,6 +21,7 @@ DEFAULT_OPTIONS = {
     "line_ending": "lf",
     "trailing_newline": True,
 }
+STORY_OPTIONS = {**DEFAULT_OPTIONS, "mode": "story"}
 
 
 def build_records(
@@ -301,10 +302,266 @@ class YovoiceFormatterRuleTests(unittest.TestCase):
             {**DEFAULT_OPTIONS, "line_ending": "mac"},
             {**DEFAULT_OPTIONS, "trailing_newline": "yes"},
             {**DEFAULT_OPTIONS, "unknown_speaker": "  "},
+            {**DEFAULT_OPTIONS, "mode": "unknown"},
         ):
             with self.subTest(options=options):
                 with self.assertRaises(ValueError):
                     run_formatter(source, records, options=options)
+
+
+class YovoiceStoryModeTests(unittest.TestCase):
+    """故事模式输出：按 YoVoice 的剧本解析规则验证能被识别为多角色文本。"""
+
+    @staticmethod
+    def _speakers(
+        records: list[dict[str, object]], names: list[str | None]
+    ) -> list[dict[str, object]]:
+        speakers = []
+        for record, name in zip(records, names, strict=True):
+            if name is not None:
+                speakers.append(
+                    {
+                        "start": record["start"],
+                        "end": record["end"],
+                        "speaker": name,
+                        "matched_rule": "synthetic",
+                    }
+                )
+        return speakers
+
+    def _assert_yovoice_script(
+        self, output: str, *, expected_names: set[str] | None = None
+    ) -> set[str]:
+        """按 YoVoice manuscript.ts 的剧本行规则检查输出。"""
+        script_line = re.compile(r"^([\w·・_\- ]{1,16}?)\s*[：:]\s*(\S[\s\S]*)$")
+        verb_end = re.compile(r"(说道|问道|答道|笑道|喊道|叫道|叹道|骂道|吼道|嚷道|哭道|应道|回答|说|道|问|答|喊|叫|嚷|叹|骂|吼)$")
+        narrator = re.compile(r"^(旁白|叙述|画外音|narrator|narration)$", re.IGNORECASE)
+        labels = {
+            "注", "注意", "提示", "备注", "说明", "时间", "地点", "场景", "人物", "背景",
+            "note", "scene", "time", "place",
+        }
+        lines = 0
+        names: set[str] = set()
+        for raw_line in output.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            match = script_line.match(line)
+            if not match:
+                continue
+            name = match.group(1).strip()
+            self.assertTrue(name)
+            self.assertFalse(verb_end.search(name), line)
+            self.assertNotIn(name.lower(), labels)
+            self.assertFalse(name.isdigit())
+            lines += 1
+            if not narrator.match(name):
+                names.add(name)
+        self.assertGreaterEqual(lines, 3)
+        self.assertGreaterEqual(len(names), 2)
+        if expected_names is not None:
+            self.assertEqual(names, expected_names)
+        return names
+
+    def test_story_mode_outputs_script_lines_and_drops_redundant_speaker_label(
+        self,
+    ) -> None:
+        source = (
+            "前文叙述。\n"
+            "许嘉怡：“你带伞了吗？”\n"
+            "唐妩说：“没带。”\n"
+        )
+        records = build_records(
+            source,
+            ["dialogue", "dialogue"],
+            pattern=r"“[^”]*”",
+        )
+        speakers = self._speakers(records, ["许嘉怡", "唐妩"])
+
+        output, ctx = run_formatter(
+            source, records, speakers=speakers, options=STORY_OPTIONS
+        )
+
+        self.assertEqual(
+            output,
+            "旁白：前文叙述。\n"
+            "许嘉怡：你带伞了吗？\n"
+            "旁白：唐妩说：\n"
+            "唐妩：没带。\n",
+        )
+        self.assertEqual(
+            ctx.report["yovoice_formatter"]["story_format"], "script"
+        )
+        self.assertEqual(ctx.report["yovoice_formatter"]["lines"], 4)
+        self._assert_yovoice_script(output, expected_names={"许嘉怡", "唐妩"})
+
+    def test_story_mode_inlines_special_quotes_inside_narration(self) -> None:
+        source = (
+            "所谓「重点」结束。\n"
+            "甲说：“好。”\n"
+            "乙说：“行。”\n"
+        )
+        records = build_records(
+            source,
+            ["special", "dialogue", "dialogue"],
+            pattern=r"(?:「[^」]*」|“[^”]*”)",
+        )
+        speakers = self._speakers(
+            [records[1], records[2]], ["甲", "乙"]
+        )
+
+        output, ctx = run_formatter(
+            source, records, speakers=speakers, options=STORY_OPTIONS
+        )
+
+        self.assertEqual(
+            output,
+            "旁白：所谓【重点】结束。\n"
+            "旁白：甲说：\n"
+            "甲：好。\n"
+            "旁白：乙说：\n"
+            "乙：行。\n",
+        )
+        self.assertNotIn("「", output)
+        self.assertNotIn("」", output)
+        report = ctx.report["yovoice_formatter"]
+        self.assertEqual(report["inlined_by_label"], {"special": 1})
+        self.assertEqual(report["story_format"], "script")
+        self._assert_yovoice_script(output, expected_names={"甲", "乙"})
+
+    def test_story_mode_single_speaker_uses_narrator_label_so_yovoice_detects_script(
+        self,
+    ) -> None:
+        source = "前文叙述。\n「你好」\n「再见」\n"
+        records = build_records(source, ["dialogue", "dialogue"])
+        speakers = self._speakers(records, ["甲", "甲"])
+
+        output, ctx = run_formatter(
+            source, records, speakers=speakers, options=STORY_OPTIONS
+        )
+
+        self.assertEqual(
+            output,
+            "叙述者：前文叙述。\n"
+            "甲：你好\n"
+            "甲：再见\n",
+        )
+        self.assertEqual(
+            ctx.report["yovoice_formatter"]["story_format"], "script"
+        )
+        self._assert_yovoice_script(output, expected_names={"甲", "叙述者"})
+
+    def test_story_mode_unknown_speaker_uses_narration_label_when_needed(
+        self,
+    ) -> None:
+        source = "前文。「甲」「乙」\n后文。\n"
+        records = build_records(source, ["dialogue", "dialogue"])
+
+        output, ctx = run_formatter(
+            source, records, options=STORY_OPTIONS
+        )
+
+        self.assertEqual(
+            output,
+            "叙述者：前文。\n"
+            "未知：甲\n"
+            "未知：乙\n"
+            "叙述者：后文。\n",
+        )
+        report = ctx.report["yovoice_formatter"]
+        self.assertEqual(report["dialogue_without_speaker"], 2)
+        self.assertEqual(report["story_format"], "script")
+        self._assert_yovoice_script(
+            output, expected_names={"未知", "叙述者"}
+        )
+
+    def test_story_mode_sanitizes_speaker_names_for_yovoice_script_lines(
+        self,
+    ) -> None:
+        source = "「一」「二」「三」"
+        records = build_records(
+            source, ["dialogue", "dialogue", "dialogue"]
+        )
+        speakers = self._speakers(
+            records, ["[未知]", "张：三", "小王子认真地说"]
+        )
+
+        output, ctx = run_formatter(
+            source, records, speakers=speakers, options=STORY_OPTIONS
+        )
+
+        self.assertEqual(
+            output,
+            "未知：一\n"
+            "张三：二\n"
+            "小王子认真地说·：三\n",
+        )
+        self.assertEqual(
+            ctx.report["yovoice_formatter"]["story_format"], "script"
+        )
+        self._assert_yovoice_script(
+            output,
+            expected_names={"未知", "张三", "小王子认真地说·"},
+        )
+
+    def test_story_mode_keeps_chapter_heading_unprefixed(self) -> None:
+        source = (
+            "第6章 值班表的秘密\n"
+            "“甲台词”\n"
+            "“乙台词”\n"
+            "“甲又说完了”\n"
+        )
+        records = build_records(
+            source, ["dialogue", "dialogue", "dialogue"], pattern=r"“[^”]*”"
+        )
+        speakers = self._speakers(records, ["甲", "乙", "甲"])
+
+        output, _ctx = run_formatter(
+            source, records, speakers=speakers, options=STORY_OPTIONS
+        )
+
+        self.assertEqual(
+            output,
+            "第6章 值班表的秘密\n"
+            "甲：甲台词\n"
+            "乙：乙台词\n"
+            "甲：甲又说完了\n",
+        )
+        self._assert_yovoice_script(output, expected_names={"甲", "乙"})
+
+    def test_story_mode_falls_back_to_quotes_when_script_requirements_are_not_met(
+        self,
+    ) -> None:
+        # 只有一个说话人且没有旁白：YoVoice 剧本判定会失败，退回引号格式。
+        source = "「一」\n「二」\n「三」"
+        records = build_records(
+            source, ["dialogue", "dialogue", "dialogue"]
+        )
+        speakers = self._speakers(records, ["甲", "甲", "甲"])
+
+        output, ctx = run_formatter(
+            source, records, speakers=speakers, options=STORY_OPTIONS
+        )
+
+        self.assertEqual(output, "“一”\n“二”\n“三”\n")
+        self.assertEqual(
+            ctx.report["yovoice_formatter"]["story_format"], "novel"
+        )
+
+        # 行数不足 3 行时也用引号格式，避免输出 YoVoice 不认的剧本行。
+        short_source = "前文。「你好」"
+        short_records = build_records(short_source, ["dialogue"])
+        short_speakers = self._speakers(short_records, ["甲"])
+        short_output, short_ctx = run_formatter(
+            short_source,
+            short_records,
+            speakers=short_speakers,
+            options=STORY_OPTIONS,
+        )
+        self.assertEqual(short_output, "前文。“你好”\n")
+        self.assertEqual(
+            short_ctx.report["yovoice_formatter"]["story_format"], "novel"
+        )
 
 
 class YovoicePipelineIntegrationTests(unittest.TestCase):
@@ -320,10 +577,10 @@ class YovoicePipelineIntegrationTests(unittest.TestCase):
 
         self.assertEqual(
             output,
-            "[旁白] 许嘉怡低声道：\n"
-            "[许嘉怡] 快走。\n"
-            "[旁白] 所谓【绝对防御】很长。\n"
-            "[旁白] 屏幕显示【嗯】。\n",
+            "叙述者：许嘉怡低声道：\n"
+            "许嘉怡：快走。\n"
+            "叙述者：所谓【绝对防御】很长。\n"
+            "叙述者：屏幕显示【嗯】。\n",
         )
         self.assertEqual(
             pipeline.context.speakers,
@@ -347,6 +604,7 @@ class YovoicePipelineIntegrationTests(unittest.TestCase):
                 "dialogue_without_speaker": 0,
                 "lines": 4,
                 "warnings": [],
+                "story_format": "script",
             },
         )
 

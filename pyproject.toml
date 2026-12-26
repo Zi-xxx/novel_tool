@@ -1,6 +1,6 @@
 [project]
 name = "novel-tool"
-version = "0.2.0"
+version = "0.2.1"
 description = "把小说 txt 整理成适合语音合成用的文本：统一标点、识别对话、标注说话人，支持旁白/角色分段输出"
 readme = "README.md"
 requires-python = ">=3.10"
